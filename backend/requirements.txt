@@ -5,3 +5,6 @@ chromadb
 fastapi
 uvicorn[standard]
 python-dotenv
+pypdf
+langchain-text-splitters
+tokenizers<1

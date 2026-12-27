@@ -1,11 +1,19 @@
 import chromadb
 from chromadb.config import Settings
+from pathlib import Path
+from uuid import uuid4
+from pypdf import PdfReader
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 
 # Create a persistent ChromaDB client that saves data to disk
+BASE_DIR = Path(__file__).resolve().parent
+CHROMA_DB_PATH = BASE_DIR / "chroma_db"
+
+
 def get_chroma_client():
     client = chromadb.PersistentClient(
-        path="./chroma_db",
+        path=str(CHROMA_DB_PATH),
         settings=Settings(anonymized_telemetry=False)
     )
     return client
@@ -19,60 +27,194 @@ def get_or_create_collection(client):
     )
     return collection
 
+# Extract text from a PDF file and return a list of pages with their content
+def extract_pdf_pages(file_path):
+    file_path = Path(file_path)
+
+    if not file_path.is_file():
+        raise FileNotFoundError(f"PDF file not found: {file_path}")
+    
+    reader = PdfReader(file_path)
+
+    pages = []
+
+    for page_number, page in enumerate(reader.pages, start=1):
+        text = page.extract_text() or ""
+
+        if text.strip():
+            pages.append({
+                "page_number": page_number,
+                "content": text.strip()
+            })
+
+    if not pages:
+        raise ValueError(
+            "No extractable text found in the PDF."
+        )
+
+    return pages
+
 # Split text into overlapping chunks for better retrieval
-def chunk_text(text, chunk_size=500, overlap=50):
-    chunks = []
-    start = 0
-    while start < len(text):
-        end = start + chunk_size
-        chunk = text[start:end]
-        chunks.append(chunk)
-        start = end - overlap
-    return chunks
+def chunk_text(text, chunk_size=1000, chunk_overlap=200):
+    if not isinstance(text, str) or not text.strip():
+        return []
+
+    if chunk_size <= 0:
+        raise ValueError("Chunk size must be greater than zero.")
+
+    if chunk_overlap < 0 or chunk_overlap >= chunk_size:
+        raise ValueError(
+            "Chunk overlap must be non-negative and smaller than chunk size."
+        )
+
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size=chunk_size,
+        chunk_overlap=chunk_overlap,
+        separators=["\n\n", "\n", ". ", " ", ""]
+    )
+
+    return splitter.split_text(text)
 
 
 # Ingest a document by chunking it and storing in ChromaDB
-def ingest_document(title, content):
+def ingest_document(file_path, source_name=None):
+    # Extract text from the PDF
+    pages = extract_pdf_pages(file_path)
+
+    # Connect to ChromaDB
     client = get_chroma_client()
     collection = get_or_create_collection(client)
 
-    chunks = chunk_text(content)
+    # Generate a unique ID for this document
+    document_id = str(uuid4())
+
     documents = []
     metadatas = []
     ids = []
 
-    existing_count = collection.count()
+    chunk_index = 0
 
-    for i, chunk in enumerate(chunks):
-        doc_id = f"{title.replace(' ', '_').lower()}_{existing_count + i}"
-        documents.append(chunk)
-        metadatas.append({"source": title, "chunk_index": i})
-        ids.append(doc_id)
+    # Process each PDF page separately
+    for page in pages:
+        chunks = chunk_text(page["content"])
 
-    collection.upsert(documents=documents, metadatas=metadatas, ids=ids)
-    return len(chunks)
+        for chunk in chunks:
+            documents.append(chunk)
+
+            metadatas.append({
+                "document_id": document_id,
+                "source": source_name or Path(file_path).name,
+                "page_number": page["page_number"],
+                "chunk_index": chunk_index
+            })
+
+            ids.append(f"{document_id}_{chunk_index}")
+
+            chunk_index += 1
+
+    # Store chunks and metadata in ChromaDB
+    collection.upsert(
+        documents=documents,
+        metadatas=metadatas,
+        ids=ids
+    )
+
+    return {
+        "document_id": document_id,
+        "source": source_name or Path(file_path).name,
+        "chunks_created": len(documents)
+    }
 
 # Search the vector database for chunks matching a query
 def search_documents(query, n_results=3):
+    if not query or not query.strip():
+        raise ValueError("Search query cannot be empty.")
+
+    if n_results < 1:
+        raise ValueError("Number of results must be at least 1.")
+
     client = get_chroma_client()
     collection = get_or_create_collection(client)
 
-    if collection.count() == 0:
+    total_chunks = collection.count()
+
+    if total_chunks == 0:
         return []
 
+    # Never request more results than available chunks
+    n_results = min(n_results, total_chunks)
+
     results = collection.query(
-        query_texts=[query],
+        query_texts=[query.strip()],
         n_results=n_results,
         include=["documents", "metadatas", "distances"]
     )
 
     formatted_results = []
-    for i in range(len(results["ids"][0])):
+
+    for i, chunk_id in enumerate(results["ids"][0]):
+        metadata = results["metadatas"][0][i] or {}
+
         formatted_results.append({
-            "id": results["ids"][0][i],
+            "id": chunk_id,
+            "document_id": metadata.get("document_id"),
             "content": results["documents"][0][i],
-            "source": results["metadatas"][0][i].get("source", "Unknown"),
+            "source": metadata.get("source", "Unknown"),
+            "page_number": metadata.get("page_number"),
+            "chunk_index": metadata.get("chunk_index"),
             "distance": results["distances"][0][i]
         })
 
     return formatted_results
+
+# List all ingested documents
+def list_documents():
+    client = get_chroma_client()
+    collection = get_or_create_collection(client)
+
+    results = collection.get(
+        include=["metadatas"]
+    )
+
+    documents = {}
+
+    for metadata in results["metadatas"]:
+        document_id = metadata.get("document_id")
+
+        if not document_id:
+            continue
+
+        if document_id not in documents:
+            documents[document_id] = {
+                "document_id": document_id,
+                "source": metadata.get("source", "Unknown"),
+                "chunks_count": 0
+            }
+
+        documents[document_id]["chunks_count"] += 1
+
+    return list(documents.values())
+
+# Delete a document and all its associated chunks from the database
+def delete_document(document_id):
+    if not document_id or not document_id.strip():
+        raise ValueError("Document ID cannot be empty.")
+
+    client = get_chroma_client()
+    collection = get_or_create_collection(client)
+
+    # Find all chunks belonging to this document
+    results = collection.get(
+        where={"document_id": document_id},
+        include=["metadatas"]
+    )
+
+    chunk_ids = results["ids"]
+
+    if not chunk_ids:
+        return 0
+
+    # Delete all chunks belonging to the document
+    collection.delete(ids=chunk_ids)
+
+    return len(chunk_ids)
