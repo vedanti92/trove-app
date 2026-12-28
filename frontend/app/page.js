@@ -1,6 +1,5 @@
 "use client";
 
-import "./globals.css";
 import { useState } from "react";
 import Head from "next/head";
 
@@ -10,64 +9,128 @@ export default function Home() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [agentSteps, setAgentSteps] = useState([]);
+
   const [showIngest, setShowIngest] = useState(false);
-  const [docTitle, setDocTitle] = useState("");
-  const [docContent, setDocContent] = useState("");
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadMessage, setUploadMessage] = useState("");
 
   // Send the user's message to the backend /chat endpoint
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!input.trim()) return;
 
-    const userMessage = { role: "user", content: input };
+    const message = input.trim();
+
+    if (!message || loading) return;
+
+    const userMessage = {
+      id: crypto.randomUUID(),
+      role: "user",
+      content: message,
+    };
+
+    // Prepare previous conversation messages for the backend
+    const conversationHistory = messages.map((msg) => ({
+      role: msg.role,
+      content: msg.content,
+    }));
+
     setMessages((prev) => [...prev, userMessage]);
-    setInput("");
     setLoading(true);
-    setAgentSteps([{ type: "start", query: input }]);
+    setAgentSteps([{ type: "start", query: message }]);
 
     try {
       const res = await fetch("http://localhost:8000/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: input }),
+        body: JSON.stringify({
+          message,
+          history: conversationHistory,
+        }),
       });
 
       const data = await res.json();
 
+      if (!res.ok) {
+        throw new Error(data.detail || "Failed to get a response from Trove.");
+      }
+
       setMessages((prev) => [
         ...prev,
-        { role: "assistant", content: data.response },
+        {
+          id: crypto.randomUUID(),
+          role: "assistant",
+          content: data.response,
+        },
       ]);
+
       setAgentSteps(data.agent_steps || []);
+      setInput("");
     } catch (error) {
       setMessages((prev) => [
         ...prev,
-        { role: "assistant", content: "Error: Could not reach the agent." },
+        {
+          id: crypto.randomUUID(),
+          role: "assistant",
+          content: error.message || "Could not reach the research agent.",
+        },
       ]);
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   }
 
-  // Send document content to the backend /ingest endpoint
+
+  // Upload a PDF document to the backend /ingest endpoint
   async function handleIngest(e) {
     e.preventDefault();
-    if (!docTitle.trim() || !docContent.trim()) return;
+    const form = e.currentTarget;
+
+    if (!selectedFile) {
+      setUploadMessage("Please select a PDF file.");
+      return;
+    }
+
+    // Validate file type
+    if (!selectedFile.name.toLowerCase().endsWith(".pdf")) {
+      setUploadMessage("Only PDF files are supported.");
+      return;
+    }
+
+    // Validate file size (10 MB maximum)
+    if (selectedFile.size > 10 * 1024 * 1024) {
+      setUploadMessage("PDF file size cannot exceed 10 MB.");
+      return;
+    }
+
+    setUploading(true);
+    setUploadMessage("");
 
     try {
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+
       const res = await fetch("http://localhost:8000/ingest", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: docTitle, content: docContent }),
+        body: formData,
       });
 
       const data = await res.json();
-      alert(data.message + " (" + data.chunks_created + " chunks)");
-      setDocTitle("");
-      setDocContent("");
-      setShowIngest(false);
+
+      if (!res.ok) {
+        throw new Error(data.detail || "Failed to upload PDF.");
+      }
+
+      setUploadMessage(
+        `${data.message} (${data.chunks_created} chunks created)`,
+      );
+
+      setSelectedFile(null);
+      form.reset();
     } catch (error) {
-      alert("Error ingesting document");
+      setUploadMessage(error.message || "Error uploading document.");
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -116,30 +179,45 @@ export default function Home() {
           </button>
         </header>
 
-        {/* Document ingestion form - only visible when toggled */}
+        {/* PDF upload form - only visible when toggled */}
         {showIngest && (
           <div className="bg-white border-b px-6 py-4">
             <form onSubmit={handleIngest} className="space-y-3 max-w-2xl">
-              <input
-                type="text"
-                value={docTitle}
-                onChange={(e) => setDocTitle(e.target.value)}
-                placeholder="Document title"
-                className="w-full px-3 py-2 border rounded-lg text-sm"
-              />
-              <textarea
-                value={docContent}
-                onChange={(e) => setDocContent(e.target.value)}
-                placeholder="Paste document content here..."
-                rows={4}
-                className="w-full px-3 py-2 border rounded-lg text-sm"
-              />
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Upload Research Paper (PDF)
+                </label>
+
+                <input
+                  type="file"
+                  accept=".pdf,application/pdf"
+                  required
+                  onChange={(e) => {
+                    setSelectedFile(e.target.files[0] || null);
+                    setUploadMessage("");
+                  }}
+                  className="w-full text-sm border rounded-lg p-2"
+                  disabled={uploading}
+                />
+
+                <p className="text-xs text-gray-500 mt-1">
+                  Maximum file size: 10 MB
+                </p>
+              </div>
+
               <button
                 type="submit"
-                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm"
+                disabled={uploading || !selectedFile}
+                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm disabled:opacity-50"
               >
-                Ingest Document
+                {uploading ? "Uploading..." : "Upload PDF"}
               </button>
+
+              {uploadMessage && (
+                <p className="text-sm text-gray-700">
+                  {uploadMessage}
+                </p>
+              )}
             </form>
           </div>
         )}
@@ -160,9 +238,9 @@ export default function Home() {
                 </div>
               )}
               {/* Render each message as a chat bubble */}
-              {messages.map((msg, i) => (
+              {messages.map((msg) => (
                 <div
-                  key={i}
+                  key={msg.id}
                   className={
                     msg.role === "user"
                       ? "flex justify-end"
