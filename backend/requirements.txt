@@ -8,3 +8,4 @@ python-dotenv
 pypdf
 langchain-text-splitters
 tokenizers<1
+python-multipart

@@ -1,20 +1,29 @@
+
 import os
-from fastapi import FastAPI, HTTPException
+import tempfile
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from dotenv import load_dotenv
+from starlette.concurrency import run_in_threadpool
+
 from langchain_core.messages import HumanMessage
 
 from agent import agent_graph
-from rag import ingest_document, search_documents
+from rag import ingest_document
 
-# Load environment variables from .env
+
+# Load environment variables
 load_dotenv()
 
-# Create the FastAPI application
-app = FastAPI(title="AI Research Agent API")
 
-# Allow the Next.js frontend to call this backend
+# Create FastAPI application
+app = FastAPI(title="Trove - AI Research Assistant API")
+
+
+# Allow the Next.js frontend to communicate with FastAPI
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000"],
@@ -23,14 +32,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Define the shape of incoming and outgoing data
+
+# Maximum PDF upload size: 10 MB
+MAX_FILE_SIZE = 10 * 1024 * 1024
+
+
+# Define request and response models
 class ChatRequest(BaseModel):
-    message: str
-
-
-class IngestRequest(BaseModel):
-    title: str
-    content: str
+    message: str = Field(min_length=1)
 
 
 class ChatResponse(BaseModel):
@@ -40,49 +49,153 @@ class ChatResponse(BaseModel):
 
 class IngestResponse(BaseModel):
     message: str
+    document_id: str
     chunks_created: int
-    
+
+
+# Convert Gemini response content into readable text
+def extract_response_text(content):
+
+    if isinstance(content, str):
+        return content
+
+    if isinstance(content, list):
+        return "".join(
+            block.get("text", "")
+            for block in content
+            if isinstance(block, dict)
+            and block.get("type") == "text"
+        )
+
+    return str(content)
+
+
+# Chat endpoint
 @app.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
+
+    if not request.message.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Message cannot be empty."
+        )
+
     try:
-        # Build the initial state for the LangGraph agent
+        # Prepare the initial LangGraph state
         initial_state = {
-            "messages": [HumanMessage(content=request.message)],
-            "agent_steps": [{"type": "start", "query": request.message}]
+            "messages": [
+                HumanMessage(content=request.message.strip())
+            ],
+            "agent_steps": [
+                {
+                    "type": "start",
+                    "query": request.message.strip()
+                }
+            ]
         }
 
-        # Run the agent graph to completion
-        result = agent_graph.invoke(initial_state)
+        # Execute the agent without blocking the event loop
+        result = await run_in_threadpool(
+            agent_graph.invoke,
+            initial_state
+        )
 
-        # Extract the final answer and reasoning steps
+        # Extract the final answer
         final_message = result["messages"][-1].content
+        response_text = extract_response_text(final_message)
 
-        # Extract text from Gemini's response
-        if isinstance(final_message, list):
-            final_message = "".join(
-                block.get("text", "")
-                for block in final_message
-                if isinstance(block, dict) and block.get("type") == "text"
-            )
+        # Extract workflow activity
         steps = result.get("agent_steps", [])
 
-        return ChatResponse(response=final_message, agent_steps=steps)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-    
-@app.post("/ingest", response_model=IngestResponse)
-async def ingest(request: IngestRequest):
-    try:
-        # Chunk and store the document in ChromaDB
-        chunks_count = ingest_document(request.title, request.content)
-        return IngestResponse(
-            message=f"Successfully ingested '{request.title}'",
-            chunks_created=chunks_count
+        return ChatResponse(
+            response=response_text,
+            agent_steps=steps
         )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="An error occurred while processing your question."
+        )
 
 
+# PDF document ingestion endpoint
+@app.post("/ingest", response_model=IngestResponse)
+async def ingest(file: UploadFile = File(...)):
+
+    if not file.filename or Path(file.filename).suffix.lower() != ".pdf":
+        raise HTTPException(
+            status_code=400,
+            detail="Only PDF files are supported."
+        )
+
+    try:
+        # Read the uploaded file
+        file_content = await file.read()
+
+        if not file_content:
+            raise HTTPException(
+                status_code=400,
+                detail="The uploaded file is empty."
+            )
+
+        if len(file_content) > MAX_FILE_SIZE:
+            raise HTTPException(
+                status_code=413,
+                detail="PDF file size cannot exceed 10 MB."
+            )
+
+        # Save temporarily so PdfReader can process it
+        with tempfile.NamedTemporaryFile(
+            suffix=".pdf",
+            delete=False
+        ) as temp_file:
+
+            temp_file.write(file_content)
+            temp_path = temp_file.name
+
+        try:
+            # Extract, chunk and store the PDF
+            result = await run_in_threadpool(
+                ingest_document,
+                temp_path,
+                file.filename
+            )
+
+        finally:
+            # Remove the temporary file
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+
+        return IngestResponse(
+            message=f"Successfully ingested '{file.filename}'",
+            document_id=result["document_id"],
+            chunks_created=result["chunks_created"]
+        )
+
+    except HTTPException:
+        raise
+
+    except (ValueError, FileNotFoundError) as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )
+
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="An error occurred while processing the PDF."
+        )
+
+    finally:
+        await file.close()
+
+
+# Health check endpoint
 @app.get("/health")
 async def health():
-    return {"status": "healthy", "agent": "ready"}
+    return {
+        "status": "healthy",
+        "agent": "ready"
+    }
