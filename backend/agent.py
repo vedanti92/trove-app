@@ -10,7 +10,7 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.messages import SystemMessage
 
-from tools import search_knowledge_base, format_citations
+from tools import search_knowledge_base
 
 
 # Load environment variables
@@ -35,7 +35,6 @@ llm = ChatGoogleGenerativeAI(
 # Register tools with Gemini
 tools = [
     search_knowledge_base,
-    format_citations
 ]
 
 llm_with_tools = llm.bind_tools(tools)
@@ -65,19 +64,17 @@ Guidelines:
 3. Base your answers on the retrieved document content.
    Do not invent facts or unsupported information.
 
-4. Cite sources using the source names and page numbers
-   provided by the search results.
+4. Base your answers on the retrieved document content.
 
-5. Never invent source names, page numbers, or citations.
+5. Do not include inline citations, source names, page numbers,
+   or a separate Sources section in your response. The application
+   handles source references separately.
 
 6. If the knowledge base does not contain relevant information,
    clearly tell the user that you could not find the answer
    in the uploaded documents.
 
 7. Provide clear, comprehensive, and well-structured answers.
-
-8. Use the format_citations tool when formatting retrieved
-   source references for your response.
 """
 
 

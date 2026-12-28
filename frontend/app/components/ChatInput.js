@@ -66,7 +66,7 @@ export default function ChatInput({
       {showUploadStatus && uploadMessage && (
         <p
           className={`mt-3 text-xs ${
-            uploadMessage.startsWith("Successfully")
+            uploadMessage.includes("is ready to use")
               ? "text-[#438c70]"
               : "text-red-500"
           }`}

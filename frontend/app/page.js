@@ -178,6 +178,7 @@ export default function Home() {
           id: crypto.randomUUID(),
           role: "assistant",
           content: data.response,
+          sources: data.sources || [],
         },
       ]);
     } catch (error) {

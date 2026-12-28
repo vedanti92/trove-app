@@ -28,17 +28,12 @@ export default function ChatMessages({ messages, loading, messagesEndRef }) {
             msg.role === "user" ? "justify-end" : "justify-start"
           }`}
         >
-          {msg.role === "assistant" && (
-            <div className="mr-3 mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#eae6f5] text-[#7966c8]">
-              <Icon name="sparkles" size={17} />
-            </div>
-          )}
-
-          <div className="max-w-[88%]">
+          <div className="max-w-[88%] min-w-0">
             <p className="mb-2 text-xs font-medium text-[#898696]">
               {msg.role === "user" ? "You" : "Trove"}
             </p>
 
+            {/* MESSAGE */}
             <div
               className={`rounded-2xl px-5 py-4 text-sm leading-7 ${
                 msg.role === "user"
@@ -140,6 +135,39 @@ export default function ChatMessages({ messages, loading, messagesEndRef }) {
                 </ReactMarkdown>
               </div>
             </div>
+
+            {/* SOURCES */}
+            {msg.role === "assistant" && msg.sources?.length > 0 && (
+              <div className="mt-4 border-t border-[#e9e6ed] pt-3">
+                <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-[#6855b8]">
+                  <Icon name="book-open" size={15} />
+                  Sources ({msg.sources.length})
+                </div>
+
+                <div className="space-y-2">
+                  {msg.sources.map((source, index) => (
+                    <div
+                      key={source.document_id || index}
+                      className="flex items-start gap-2.5 rounded-lg bg-[#f7f5fa] px-3 py-2.5"
+                    >
+                      <Icon name="file" size={16} />
+
+                      <div className="min-w-0">
+                        <p className="break-all text-xs font-medium text-[#454052]">
+                          {source.source}
+                        </p>
+
+                        <p className="mt-1 text-[11px] text-[#898696]">
+                          Pages: {source.pages.join(", ")}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* COPY RESPONSE */}
             {msg.role === "assistant" && (
               <button
                 onClick={() => handleCopy(msg)}
@@ -153,15 +181,22 @@ export default function ChatMessages({ messages, loading, messagesEndRef }) {
         </div>
       ))}
 
+      {/* LOADING INDICATOR */}
       {loading && (
         <div className="flex items-center gap-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#eae6f5] text-[#7966c8]">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#eae6f5] text-[#7966c8]">
             <Icon name="sparkles" size={17} />
           </div>
 
-          <p className="animate-pulse text-sm text-[#898696]">
-            Trove is researching...
-          </p>
+          <div className="flex items-center gap-2 rounded-2xl rounded-tl-sm border border-[#e9e6ed] bg-white px-4 py-3 shadow-sm">
+            <span className="text-sm text-[#898696]">Trove is researching</span>
+
+            <div className="flex items-center gap-1">
+              <span className="h-1 w-1 animate-bounce rounded-full bg-[#9386bd]" />
+              <span className="h-1 w-1 animate-bounce rounded-full bg-[#9386bd] [animation-delay:150ms]" />
+              <span className="h-1 w-1 animate-bounce rounded-full bg-[#9386bd] [animation-delay:300ms]" />
+            </div>
+          </div>
         </div>
       )}
 

@@ -41,9 +41,15 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1)
     history: list[ConversationMessage] = Field(default_factory=list)
 
+class SourceReference(BaseModel):
+    source: str
+    pages: list[int]
+    document_id: str | None = None
+
 class ChatResponse(BaseModel):
     response: str
     agent_steps: list
+    sources: list[SourceReference] = Field(default_factory=list)
 
 class IngestResponse(BaseModel):
     message: str
@@ -70,6 +76,39 @@ def extract_response_text(content):
         )
 
     return str(content)
+
+# Extract source references from the agent's messages
+def extract_sources(messages):
+    sources = {}
+
+    for message in messages:
+        artifact = getattr(message, "artifact", None)
+
+        if not isinstance(artifact, list):
+            continue
+
+        for source in artifact:
+            filename = source.get("source", "Unknown")
+            document_id = source.get("document_id")
+            page_number = source.get("page_number")
+
+            key = document_id or filename
+
+            if key not in sources:
+                sources[key] = {
+                    "source": filename,
+                    "pages": [],
+                    "document_id": document_id
+                }
+
+            if page_number is not None:
+                if page_number not in sources[key]["pages"]:
+                    sources[key]["pages"].append(page_number)
+                    
+    for source in sources.values():
+        source["pages"].sort()
+        
+    return list(sources.values())
 
 # Chat endpoint
 @app.post("/chat", response_model=ChatResponse)
@@ -120,10 +159,12 @@ async def chat(request: ChatRequest):
 
         # Extract workflow activity
         steps = result.get("agent_steps", [])
+        sources = extract_sources(result["messages"])
 
         return ChatResponse(
             response=response_text,
-            agent_steps=steps
+            agent_steps=steps,
+            sources=sources
         )
 
     except Exception:
