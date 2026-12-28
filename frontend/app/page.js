@@ -29,6 +29,7 @@ export default function Home() {
 
   // DOCUMENT DELETE STATE
   const [deletingDocumentId, setDeletingDocumentId] = useState(null);
+  const [deleteMessage, setDeleteMessage] = useState("");
 
   // AUTOMATICALLY SCROLL TO THE LATEST MESSAGE
   useEffect(() => {
@@ -36,6 +37,28 @@ export default function Home() {
       behavior: "smooth",
     });
   }, [messages, loading]);
+
+  // AUTO-DISMISS UPLOAD NOTIFICATIONS
+  useEffect(() => {
+    if (!uploadMessage || uploading) return;
+
+    const timer = setTimeout(() => {
+      setUploadMessage("");
+    }, 4000);
+
+    return () => clearTimeout(timer);
+  }, [uploadMessage, uploading]);
+
+  // AUTO-DISMISS DELETE NOTIFICATIONS
+  useEffect(() => {
+    if (!deleteMessage) return;
+
+    const timer = setTimeout(() => {
+      setDeleteMessage("");
+    }, 4000);
+
+    return () => clearTimeout(timer);
+  }, [deleteMessage]);
 
   // FETCH UPLOADED DOCUMENTS
   async function fetchDocuments() {
@@ -67,6 +90,7 @@ export default function Home() {
     if (!confirmed) return;
 
     setDeletingDocumentId(documentId);
+    setDeleteMessage("");
 
     try {
       const res = await fetch(`http://localhost:8000/documents/${documentId}`, {
@@ -80,8 +104,10 @@ export default function Home() {
       }
 
       await fetchDocuments();
+
+      setDeleteMessage("Document deleted successfully.");
     } catch (error) {
-      alert(error.message || "Could not delete the document.");
+      setDeleteMessage(error.message || "Could not delete the document.");
     } finally {
       setDeletingDocumentId(null);
     }
@@ -170,7 +196,7 @@ export default function Home() {
 
   // UPLOAD AND INDEX PDF DOCUMENT
   async function handleIngest(file) {
-    if (!file) return;
+    if (!file || uploading) return;
 
     // Clear the input so the same file can be selected again.
     if (fileInputRef.current) {
@@ -196,7 +222,7 @@ export default function Home() {
     }
 
     setUploading(true);
-    setUploadMessage("");
+    setUploadMessage(`Adding ${file.name}...`);
 
     try {
       const formData = new FormData();
@@ -213,16 +239,20 @@ export default function Home() {
         throw new Error(data.detail || "Failed to upload PDF.");
       }
 
-      setUploadMessage(
-        `Successfully uploaded ${file.name} · ${data.chunks_created} chunks created`,
-      );
+      setUploadMessage(`${file.name} is ready to use!`);
 
       // REFRESH DOCUMENT LIBRARY AFTER SUCCESSFUL UPLOAD
       if (showDocuments) {
         await fetchDocuments();
       }
     } catch (error) {
-      setUploadMessage(error.message || "Error uploading document.");
+      if (error.message.includes("already been uploaded")) {
+        setUploadMessage(
+          `${file.name} already exists in your document library.`,
+        );
+      } else {
+        setUploadMessage(error.message || "Error uploading document.");
+      }
     } finally {
       setUploading(false);
     }
@@ -252,6 +282,9 @@ export default function Home() {
             fileInputRef={fileInputRef}
             handleDeleteDocument={handleDeleteDocument}
             deletingDocumentId={deletingDocumentId}
+            deleteMessage={deleteMessage}
+            uploadMessage={uploadMessage}
+            uploading={uploading}
           />
         ) : isNewChat ? (
           /* WELCOME SCREEN */

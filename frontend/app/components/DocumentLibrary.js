@@ -8,6 +8,9 @@ export default function DocumentLibrary({
   fileInputRef,
   handleDeleteDocument,
   deletingDocumentId,
+  deleteMessage,
+  uploadMessage,
+  uploading,
 }) {
   return (
     <div className="flex-1 overflow-y-auto px-6 py-10 md:px-12">
@@ -37,9 +40,10 @@ export default function DocumentLibrary({
           <div className="flex items-center gap-4">
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="rounded-xl bg-[#7966c8] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#6855b8]"
+              className="rounded-xl bg-[#7966c8] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#6855b8] disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={uploading}
             >
-              + Upload PDF
+              {uploading ? "Uploading..." : "+ Upload PDF"}
             </button>
 
             <button
@@ -52,8 +56,42 @@ export default function DocumentLibrary({
           </div>
         </div>
 
+        {/* UPLOAD STATUS */}
+        {uploadMessage && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`mb-5 rounded-xl border px-4 py-3 ${
+              uploading
+                ? "border-[#e2dcf0] bg-[#f5f2fb] text-[#6855b8]"
+                : uploadMessage.includes("already exists")
+                  ? "border-amber-100 bg-amber-50 text-amber-700"
+                  : uploadMessage.includes("is ready to use")
+                    ? "border-green-100 bg-green-50 text-green-700"
+                    : "border-red-100 bg-red-50 text-red-600"
+            }`}
+          >
+            <p className="text-sm">{uploadMessage}</p>
+          </div>
+        )}
+
+        {/* DELETE STATUS */}
+        {deleteMessage && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`mb-5 rounded-xl border px-4 py-3 ${
+              deleteMessage.includes("successfully")
+                ? "border-green-100 bg-green-50 text-green-700"
+                : "border-red-100 bg-red-50 text-red-600"
+            }`}
+          >
+            <p className="text-sm">{deleteMessage}</p>
+          </div>
+        )}
+
         {/* LOADING STATE */}
-        {documentsLoading ? (
+        {documentsLoading && documents.length === 0 ? (
           <div className="rounded-2xl border border-[#e9e6ed] bg-white p-10 text-center">
             <p className="text-sm text-[#858194]">Loading your documents...</p>
           </div>
