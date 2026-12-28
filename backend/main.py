@@ -13,16 +13,13 @@ from langchain_core.messages import HumanMessage, AIMessage
 from typing import Literal
 
 from agent import agent_graph
-from rag import ingest_document
-
+from rag import ingest_document, list_documents
 
 # Load environment variables
 load_dotenv()
 
-
 # Create FastAPI application
 app = FastAPI(title="Trove - AI Research Assistant API")
-
 
 # Allow the Next.js frontend to communicate with FastAPI
 app.add_middleware(
@@ -33,32 +30,31 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
 # Maximum PDF upload size: 10 MB
 MAX_FILE_SIZE = 10 * 1024 * 1024
-
 
 # Define request and response models
 class ConversationMessage(BaseModel):
     role: Literal["user", "assistant"]
     content: str = Field(min_length=1)
 
-
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1)
     history: list[ConversationMessage] = Field(default_factory=list)
 
-
 class ChatResponse(BaseModel):
     response: str
     agent_steps: list
-
 
 class IngestResponse(BaseModel):
     message: str
     document_id: str
     chunks_created: int
 
+class DocumentResponse(BaseModel):
+    document_id: str
+    source: str
+    chunks_count: int
 
 # Convert Gemini response content into readable text
 def extract_response_text(content):
@@ -75,7 +71,6 @@ def extract_response_text(content):
         )
 
     return str(content)
-
 
 # Chat endpoint
 @app.post("/chat", response_model=ChatResponse)
@@ -137,7 +132,6 @@ async def chat(request: ChatRequest):
             status_code=500,
             detail="An error occurred while processing your question."
         )
-
 
 # PDF document ingestion endpoint
 @app.post("/ingest", response_model=IngestResponse)
@@ -211,6 +205,20 @@ async def ingest(file: UploadFile = File(...)):
     finally:
         await file.close()
 
+# Get all uploaded documents
+@app.get("/documents", response_model=list[DocumentResponse])
+async def get_documents():
+
+    try:
+        documents = await run_in_threadpool(list_documents)
+
+        return documents
+
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="An error occurred while retrieving documents."
+        )
 
 # Health check endpoint
 @app.get("/health")
