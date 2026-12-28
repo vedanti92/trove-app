@@ -1,7 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
-import Icon from "./components/Icon";
+import { useEffect, useRef, useState } from "react";
 import Sidebar from "./components/Sidebar";
 import ChatWorkspace from "./components/ChatWorkspace";
 import ChatMessages from "./components/ChatMessages";
@@ -9,29 +8,39 @@ import ChatInput from "./components/ChatInput";
 import DocumentLibrary from "./components/DocumentLibrary";
 
 export default function Home() {
+  // CHAT STATE
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const [selectedFile, setSelectedFile] = useState(null);
+  // DOCUMENT UPLOAD STATE
   const [uploading, setUploading] = useState(false);
   const [uploadMessage, setUploadMessage] = useState("");
 
-  const fileInputRef = useRef(null);
-  const messagesEndRef = useRef(null);
-
+  // DOCUMENT LIBRARY STATE
   const [documents, setDocuments] = useState([]);
   const [showDocuments, setShowDocuments] = useState(false);
   const [documentsLoading, setDocumentsLoading] = useState(false);
   const [documentsError, setDocumentsError] = useState("");
 
+  // REFS
+  const fileInputRef = useRef(null);
+  const messagesEndRef = useRef(null);
+
+  // AUTOMATICALLY SCROLL TO THE LATEST MESSAGE
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({
+      behavior: "smooth",
+    });
+  }, [messages, loading]);
+
+  // FETCH UPLOADED DOCUMENTS
   async function fetchDocuments() {
     setDocumentsLoading(true);
     setDocumentsError("");
 
     try {
       const res = await fetch("http://localhost:8000/documents");
-
       const data = await res.json();
 
       if (!res.ok) {
@@ -46,21 +55,23 @@ export default function Home() {
     }
   }
 
+  // OPEN DOCUMENT LIBRARY
   async function openDocuments() {
     setShowDocuments(true);
     await fetchDocuments();
   }
 
+  // START A NEW CHAT
   function startNewChat() {
     if (loading) return;
 
     setMessages([]);
     setInput("");
     setUploadMessage("");
-    setSelectedFile(null);
     setShowDocuments(false);
   }
 
+  // SEND MESSAGE TO TROVE
   async function handleSubmit(e) {
     e.preventDefault();
 
@@ -125,25 +136,33 @@ export default function Home() {
     }
   }
 
+  // UPLOAD AND INDEX PDF DOCUMENT
   async function handleIngest(file) {
     if (!file) return;
 
+    // Clear the input so the same file can be selected again.
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+
+    // VALIDATE FILE TYPE
     if (!file.name.toLowerCase().endsWith(".pdf")) {
       setUploadMessage("Only PDF files are supported.");
       return;
     }
 
+    // VALIDATE FILE SIZE (10 MB MAXIMUM)
     if (file.size > 10 * 1024 * 1024) {
       setUploadMessage("PDF file size cannot exceed 10 MB.");
       return;
     }
 
+    // VALIDATE EMPTY FILE
     if (file.size === 0) {
       setUploadMessage("The selected file is empty.");
       return;
     }
 
-    setSelectedFile(file);
     setUploading(true);
     setUploadMessage("");
 
@@ -166,6 +185,7 @@ export default function Home() {
         `Successfully uploaded ${file.name} · ${data.chunks_created} chunks created`,
       );
 
+      // REFRESH DOCUMENT LIBRARY AFTER SUCCESSFUL UPLOAD
       if (showDocuments) {
         await fetchDocuments();
       }
@@ -173,11 +193,6 @@ export default function Home() {
       setUploadMessage(error.message || "Error uploading document.");
     } finally {
       setUploading(false);
-      setSelectedFile(null);
-
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
     }
   }
 
@@ -195,37 +210,55 @@ export default function Home() {
 
       {/* MAIN WORKSPACE */}
       <ChatWorkspace>
-        {/* TOP RIGHT LABEL */}
-        <header className="flex h-[76px] shrink-0 items-center justify-end px-8 max-sm:px-5">
-          <span className="rounded-full bg-[#f0eef5] px-4 py-2 text-xs font-medium text-[#716b80]">
-            Research workspace
-          </span>
-        </header>
+        {showDocuments ? (
+          /* DOCUMENT LIBRARY */
+          <DocumentLibrary
+            documents={documents}
+            documentsLoading={documentsLoading}
+            documentsError={documentsError}
+            fetchDocuments={fetchDocuments}
+            fileInputRef={fileInputRef}
+          />
+        ) : isNewChat ? (
+          /* WELCOME SCREEN */
+          <div className="flex flex-1 items-center px-4 pb-16 md:px-6">
+            <div className="mx-auto w-full max-w-[680px]">
+              <h2 className="text-[27px] font-semibold tracking-tight text-[#302d3b] sm:text-[30px]">
+                What are we researching today?
+              </h2>
 
-        {/* CHAT AREA */}
-        <section className="flex min-h-0 flex-1 flex-col">
-          {showDocuments ? (
-            /* DOCUMENT LIBRARY */
-            <DocumentLibrary
-              documents={documents}
-              documentsLoading={documentsLoading}
-              documentsError={documentsError}
-              fetchDocuments={fetchDocuments}
-              fileInputRef={fileInputRef}
-            />
-          ) : isNewChat ? (
-            <div className="flex flex-1 items-center px-4 pb-16 md:px-6">
-              <div className="mx-auto w-full max-w-[680px]">
-                <h2 className="text-[27px] font-semibold tracking-tight text-[#302d3b] sm:text-[30px]">
-                  What are we researching today?
-                </h2>
+              <p className="mt-3 text-sm leading-6 text-[#858194]">
+                Upload your research papers and let Trove help you explore them.
+              </p>
 
-                <p className="mt-3 text-sm leading-6 text-[#858194]">
-                  Upload your research papers and let Trove help you explore
-                  them.
-                </p>
+              <ChatInput
+                input={input}
+                setInput={setInput}
+                handleSubmit={handleSubmit}
+                loading={loading}
+                uploading={uploading}
+                fileInputRef={fileInputRef}
+                placeholder="Ask anything about your documents..."
+                uploadMessage={uploadMessage}
+              />
+            </div>
+          </div>
+        ) : (
+          /* CONVERSATION SCREEN */
+          <>
+            <div className="flex-1 overflow-y-auto px-4 py-8 md:px-6">
+              <div className="mx-auto max-w-[760px] space-y-8">
+                <ChatMessages
+                  messages={messages}
+                  loading={loading}
+                  messagesEndRef={messagesEndRef}
+                />
+              </div>
+            </div>
 
-                {/* COMPOSER */}
+            {/* BOTTOM COMPOSER */}
+            <div className="shrink-0 px-4 pb-6 pt-3 md:px-6">
+              <div className="mx-auto max-w-[760px]">
                 <ChatInput
                   input={input}
                   setInput={setInput}
@@ -233,14 +266,13 @@ export default function Home() {
                   loading={loading}
                   uploading={uploading}
                   fileInputRef={fileInputRef}
-                  placeholder="Ask anything about your documents..."
-                  uploadMessage={uploadMessage}
+                  placeholder="Ask a follow-up question..."
+                  showUploadStatus={false}
                 />
 
-                {/* UPLOAD STATUS */}
                 {uploadMessage && (
                   <p
-                    className={`mt-3 text-xs ${
+                    className={`mt-2 text-xs ${
                       uploadMessage.startsWith("Successfully")
                         ? "text-[#438c70]"
                         : "text-red-500"
@@ -250,66 +282,24 @@ export default function Home() {
                   </p>
                 )}
 
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".pdf,application/pdf"
-                  className="hidden"
-                  onChange={(e) => handleIngest(e.target.files?.[0])}
-                />
+                {uploading && (
+                  <p className="mt-2 text-xs text-[#898696]">
+                    Uploading document...
+                  </p>
+                )}
               </div>
             </div>
-          ) : (
-            <>
-              {/* CONVERSATION */}
-              <div className="flex-1 overflow-y-auto px-4 py-8 md:px-6">
-                <div className="mx-auto max-w-[760px] space-y-8">
-                  <ChatMessages
-                    messages={messages}
-                    loading={loading}
-                    messagesEndRef={messagesEndRef}
-                  />
-                </div>
-              </div>
+          </>
+        )}
 
-              {/* BOTTOM COMPOSER */}
-              <div className="shrink-0 px-4 pb-6 pt-3 md:px-6">
-                <div className="mx-auto max-w-[760px]">
-                  <ChatInput
-                    input={input}
-                    setInput={setInput}
-                    handleSubmit={handleSubmit}
-                    loading={loading}
-                    uploading={uploading}
-                    fileInputRef={fileInputRef}
-                    placeholder="Ask a follow-up question..."
-                    showUploadStatus={false}
-                  />
-
-                  {uploadMessage && (
-                    <p className="mt-2 text-xs text-[#438c70]">
-                      {uploadMessage}
-                    </p>
-                  )}
-
-                  {uploading && (
-                    <p className="mt-2 text-xs text-[#898696]">
-                      Uploading document...
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".pdf,application/pdf"
-                className="hidden"
-                onChange={(e) => handleIngest(e.target.files?.[0])}
-              />
-            </>
-          )}
-        </section>
+        {/* SHARED FILE INPUT */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".pdf,application/pdf"
+          className="hidden"
+          onChange={(e) => handleIngest(e.target.files?.[0])}
+        />
       </ChatWorkspace>
     </div>
   );
