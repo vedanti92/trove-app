@@ -1,6 +1,24 @@
+import { useState } from "react";
 import Icon from "./Icon";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 export default function ChatMessages({ messages, loading, messagesEndRef }) {
+  const [copiedMessageId, setCopiedMessageId] = useState(null);
+
+  async function handleCopy(message) {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopiedMessageId(message.id);
+
+      setTimeout(() => {
+        setCopiedMessageId(null);
+      }, 2000);
+    } catch (error) {
+      console.error("Failed to copy message:", error);
+    }
+  }
+
   return (
     <>
       {messages.map((msg) => (
@@ -28,8 +46,109 @@ export default function ChatMessages({ messages, loading, messagesEndRef }) {
                   : "rounded-tl-sm border border-[#e9e6ed] bg-white text-[#454052] shadow-sm"
               }`}
             >
-              <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+              <div className="break-words">
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm]}
+                  components={{
+                    h1: ({ ...props }) => (
+                      <h1
+                        className="mb-3 mt-5 text-xl font-semibold text-[#302d3b]"
+                        {...props}
+                      />
+                    ),
+                    h2: ({ ...props }) => (
+                      <h2
+                        className="mb-3 mt-5 text-lg font-semibold text-[#302d3b]"
+                        {...props}
+                      />
+                    ),
+                    h3: ({ ...props }) => (
+                      <h3
+                        className="mb-2 mt-4 text-base font-semibold text-[#302d3b]"
+                        {...props}
+                      />
+                    ),
+                    p: ({ ...props }) => (
+                      <p className="mb-3 last:mb-0 leading-7" {...props} />
+                    ),
+                    ul: ({ ...props }) => (
+                      <ul
+                        className="mb-3 ml-5 list-disc space-y-1"
+                        {...props}
+                      />
+                    ),
+                    ol: ({ ...props }) => (
+                      <ol
+                        className="mb-3 ml-5 list-decimal space-y-1"
+                        {...props}
+                      />
+                    ),
+                    li: ({ ...props }) => <li className="pl-1" {...props} />,
+                    strong: ({ ...props }) => (
+                      <strong
+                        className="font-semibold text-[#302d3b]"
+                        {...props}
+                      />
+                    ),
+                    blockquote: ({ ...props }) => (
+                      <blockquote
+                        className="my-3 border-l-4 border-[#c9bce9] pl-4 italic text-[#777184]"
+                        {...props}
+                      />
+                    ),
+                    code: ({ inline, ...props }) =>
+                      inline ? (
+                        <code
+                          className="rounded bg-[#f0edf7] px-1.5 py-0.5 font-mono text-xs text-[#6855b8]"
+                          {...props}
+                        />
+                      ) : (
+                        <code
+                          className="block overflow-x-auto rounded-xl bg-[#f5f3f8] p-4 font-mono text-xs leading-6 text-[#454052]"
+                          {...props}
+                        />
+                      ),
+                    pre: ({ ...props }) => (
+                      <pre
+                        className="my-3 overflow-x-auto rounded-xl"
+                        {...props}
+                      />
+                    ),
+                    table: ({ ...props }) => (
+                      <div className="my-4 overflow-x-auto rounded-xl border border-[#e9e6ed]">
+                        <table
+                          className="w-full text-left text-xs"
+                          {...props}
+                        />
+                      </div>
+                    ),
+                    th: ({ ...props }) => (
+                      <th
+                        className="border-b border-[#e9e6ed] bg-[#f7f5fa] px-3 py-2 font-semibold text-[#393645]"
+                        {...props}
+                      />
+                    ),
+                    td: ({ ...props }) => (
+                      <td
+                        className="border-b border-[#e9e6ed] px-3 py-2"
+                        {...props}
+                      />
+                    ),
+                  }}
+                >
+                  {msg.content}
+                </ReactMarkdown>
+              </div>
             </div>
+            {msg.role === "assistant" && (
+              <button
+                onClick={() => handleCopy(msg)}
+                className="mt-2 flex items-center gap-1.5 text-xs text-[#9386bd] transition hover:text-[#6855b8]"
+              >
+                <Icon name="copy" size={14} />
+                {copiedMessageId === msg.id ? "Copied!" : "Copy Response"}
+              </button>
+            )}
           </div>
         </div>
       ))}

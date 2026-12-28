@@ -8,6 +8,7 @@ import {
   Send,
   X,
   FileText,
+  Copy,
 } from "lucide-react";
 
 const icons = {
@@ -20,6 +21,7 @@ const icons = {
   send: Send,
   x: X,
   file: FileText,
+  copy: Copy,
 };
 
 export default function Icon({ name, size = 20, ...props }) {
