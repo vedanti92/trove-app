@@ -4,7 +4,7 @@ export default function ChatWorkspace({ children }) {
       {/* TOP RIGHT LABEL */}
       <header className="flex h-[76px] shrink-0 items-center justify-end px-8 max-sm:px-5">
         <span className="rounded-full bg-[#f0eef5] px-4 py-2 text-xs font-medium text-[#716b80]">
-          Research workspace
+          Research Workspace
         </span>
       </header>
 
