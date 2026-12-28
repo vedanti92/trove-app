@@ -6,6 +6,8 @@ export default function DocumentLibrary({
   documentsError,
   fetchDocuments,
   fileInputRef,
+  handleDeleteDocument,
+  deletingDocumentId,
 }) {
   return (
     <div className="flex-1 overflow-y-auto px-6 py-10 md:px-12">
@@ -25,20 +27,29 @@ export default function DocumentLibrary({
           </p>
         </div>
 
-        {/* DOCUMENT COUNT AND REFRESH */}
+        {/* DOCUMENT COUNT AND ACTIONS */}
         <div className="mb-5 flex items-center justify-between">
           <p className="text-sm font-medium text-[#51496d]">
             {documents.length}{" "}
             {documents.length === 1 ? "document" : "documents"}
           </p>
 
-          <button
-            onClick={fetchDocuments}
-            disabled={documentsLoading}
-            className="text-xs font-medium text-[#7966c8] hover:text-[#6855b8] disabled:opacity-50"
-          >
-            {documentsLoading ? "Refreshing..." : "Refresh"}
-          </button>
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="rounded-xl bg-[#7966c8] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#6855b8]"
+            >
+              + Upload PDF
+            </button>
+
+            <button
+              onClick={fetchDocuments}
+              disabled={documentsLoading}
+              className="text-xs font-medium text-[#7966c8] hover:text-[#6855b8] disabled:opacity-50"
+            >
+              {documentsLoading ? "Refreshing..." : "Refresh"}
+            </button>
+          </div>
         </div>
 
         {/* LOADING STATE */}
@@ -102,9 +113,21 @@ export default function DocumentLibrary({
                   </p>
                 </div>
 
-                <span className="rounded-full bg-[#edf5ef] px-3 py-1 text-[10px] font-medium text-[#438c70]">
-                  Indexed
-                </span>
+                <div className="flex shrink-0 items-center gap-3">
+                  <span className="rounded-full bg-[#edf5ef] px-3 py-1 text-[10px] font-medium text-[#438c70]">
+                    Ready to use
+                  </span>
+
+                  <button
+                    onClick={() => handleDeleteDocument(doc.document_id)}
+                    disabled={deletingDocumentId === doc.document_id}
+                    className="rounded-lg px-3 py-2 text-xs font-medium text-red-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {deletingDocumentId === doc.document_id
+                      ? "Deleting..."
+                      : "Delete"}
+                  </button>
+                </div>
               </div>
             ))}
           </div>

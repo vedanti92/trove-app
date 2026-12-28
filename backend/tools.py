@@ -1,4 +1,3 @@
-
 from langchain_core.tools import tool
 from rag import search_documents
 

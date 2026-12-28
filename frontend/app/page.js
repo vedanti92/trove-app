@@ -27,6 +27,9 @@ export default function Home() {
   const fileInputRef = useRef(null);
   const messagesEndRef = useRef(null);
 
+  // DOCUMENT DELETE STATE
+  const [deletingDocumentId, setDeletingDocumentId] = useState(null);
+
   // AUTOMATICALLY SCROLL TO THE LATEST MESSAGE
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({
@@ -54,6 +57,35 @@ export default function Home() {
       setDocumentsLoading(false);
     }
   }
+
+  // Delete a document from the knowledge base
+  const handleDeleteDocument = async (documentId) => {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this document? This action cannot be undone.",
+    );
+
+    if (!confirmed) return;
+
+    setDeletingDocumentId(documentId);
+
+    try {
+      const res = await fetch(`http://localhost:8000/documents/${documentId}`, {
+        method: "DELETE",
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.detail || "Failed to delete document.");
+      }
+
+      await fetchDocuments();
+    } catch (error) {
+      alert(error.message || "Could not delete the document.");
+    } finally {
+      setDeletingDocumentId(null);
+    }
+  };
 
   // OPEN DOCUMENT LIBRARY
   async function openDocuments() {
@@ -218,6 +250,8 @@ export default function Home() {
             documentsError={documentsError}
             fetchDocuments={fetchDocuments}
             fileInputRef={fileInputRef}
+            handleDeleteDocument={handleDeleteDocument}
+            deletingDocumentId={deletingDocumentId}
           />
         ) : isNewChat ? (
           /* WELCOME SCREEN */

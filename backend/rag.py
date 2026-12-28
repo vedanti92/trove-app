@@ -1,4 +1,6 @@
 import chromadb
+import hashlib
+
 from chromadb.config import Settings
 from pathlib import Path
 from uuid import uuid4
@@ -27,13 +29,25 @@ def get_or_create_collection(client):
     )
     return collection
 
+
+# Calculate SHA-256 hash of a PDF file
+def calculate_file_hash(file_path):
+    sha256 = hashlib.sha256()
+
+    with open(file_path, "rb") as file:
+        for chunk in iter(lambda: file.read(8192), b""):
+            sha256.update(chunk)
+
+    return sha256.hexdigest()
+
+
 # Extract text from a PDF file and return a list of pages with their content
 def extract_pdf_pages(file_path):
     file_path = Path(file_path)
 
     if not file_path.is_file():
         raise FileNotFoundError(f"PDF file not found: {file_path}")
-    
+
     reader = PdfReader(file_path)
 
     pages = []
@@ -53,6 +67,7 @@ def extract_pdf_pages(file_path):
         )
 
     return pages
+
 
 # Split text into overlapping chunks for better retrieval
 def chunk_text(text, chunk_size=1000, chunk_overlap=200):
@@ -76,14 +91,34 @@ def chunk_text(text, chunk_size=1000, chunk_overlap=200):
     return splitter.split_text(text)
 
 
+# Check whether a PDF has already been uploaded
+def is_duplicate_document(collection, file_hash):
+    results = collection.get(
+        where={"file_hash": file_hash},
+        include=["metadatas"],
+        limit=1
+    )
+
+    return bool(results["ids"])
+
+
 # Ingest a document by chunking it and storing in ChromaDB
 def ingest_document(file_path, source_name=None):
-    # Extract text from the PDF
-    pages = extract_pdf_pages(file_path)
+    # Calculate the file hash before processing
+    file_hash = calculate_file_hash(file_path)
 
     # Connect to ChromaDB
     client = get_chroma_client()
     collection = get_or_create_collection(client)
+
+    # Prevent duplicate uploads
+    if is_duplicate_document(collection, file_hash):
+        raise ValueError(
+            "This PDF has already been uploaded."
+        )
+
+    # Extract text from the PDF
+    pages = extract_pdf_pages(file_path)
 
     # Generate a unique ID for this document
     document_id = str(uuid4())
@@ -104,6 +139,7 @@ def ingest_document(file_path, source_name=None):
             metadatas.append({
                 "document_id": document_id,
                 "source": source_name or Path(file_path).name,
+                "file_hash": file_hash,
                 "page_number": page["page_number"],
                 "chunk_index": chunk_index
             })
@@ -111,6 +147,9 @@ def ingest_document(file_path, source_name=None):
             ids.append(f"{document_id}_{chunk_index}")
 
             chunk_index += 1
+
+    if not documents:
+        raise ValueError("No extractable text found in the PDF.")
 
     # Store chunks and metadata in ChromaDB
     collection.upsert(
@@ -124,6 +163,7 @@ def ingest_document(file_path, source_name=None):
         "source": source_name or Path(file_path).name,
         "chunks_created": len(documents)
     }
+
 
 # Search the vector database for chunks matching a query
 def search_documents(query, n_results=3):
@@ -167,6 +207,7 @@ def search_documents(query, n_results=3):
 
     return formatted_results
 
+
 # List all ingested documents
 def list_documents():
     client = get_chroma_client()
@@ -179,6 +220,9 @@ def list_documents():
     documents = {}
 
     for metadata in results["metadatas"]:
+        if not metadata:
+            continue
+
         document_id = metadata.get("document_id")
 
         if not document_id:
@@ -194,6 +238,7 @@ def list_documents():
         documents[document_id]["chunks_count"] += 1
 
     return list(documents.values())
+
 
 # Delete a document and all its associated chunks from the database
 def delete_document(document_id):
@@ -214,7 +259,7 @@ def delete_document(document_id):
     if not chunk_ids:
         return 0
 
-    # Delete all chunks belonging to the document
+    # Delete all associated chunks and their hash metadata
     collection.delete(ids=chunk_ids)
 
     return len(chunk_ids)

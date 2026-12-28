@@ -1,4 +1,3 @@
-
 import os
 import tempfile
 from pathlib import Path
@@ -13,7 +12,7 @@ from langchain_core.messages import HumanMessage, AIMessage
 from typing import Literal
 
 from agent import agent_graph
-from rag import ingest_document, list_documents
+from rag import ingest_document, list_documents, delete_document
 
 # Load environment variables
 load_dotenv()
@@ -218,6 +217,36 @@ async def get_documents():
         raise HTTPException(
             status_code=500,
             detail="An error occurred while retrieving documents."
+        )
+
+# Delete an uploaded document
+@app.delete("/documents/{document_id}")
+async def remove_document(document_id: str):
+
+    try:
+        deleted_chunks = await run_in_threadpool(
+            delete_document,
+            document_id
+        )
+
+        if deleted_chunks == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="Document not found."
+            )
+
+        return {
+            "message": "Document deleted successfully.",
+            "chunks_deleted": deleted_chunks
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="An error occurred while deleting the document."
         )
 
 # Health check endpoint
