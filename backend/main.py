@@ -9,7 +9,8 @@ from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 from starlette.concurrency import run_in_threadpool
 
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import HumanMessage, AIMessage
+from typing import Literal
 
 from agent import agent_graph
 from rag import ingest_document
@@ -38,8 +39,14 @@ MAX_FILE_SIZE = 10 * 1024 * 1024
 
 
 # Define request and response models
+class ConversationMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1)
+
+
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1)
+    history: list[ConversationMessage] = Field(default_factory=list)
 
 
 class ChatResponse(BaseModel):
@@ -81,9 +88,22 @@ async def chat(request: ChatRequest):
         )
 
     try:
+        # Convert previous conversation messages into LangChain messages
+        history_messages = []
+
+        for msg in request.history:
+            if msg.role == "user":
+                history_messages.append(
+                    HumanMessage(content=msg.content)
+                )
+            else:
+                history_messages.append(
+                    AIMessage(content=msg.content)
+                )
+
         # Prepare the initial LangGraph state
         initial_state = {
-            "messages": [
+            "messages": history_messages + [
                 HumanMessage(content=request.message.strip())
             ],
             "agent_steps": [
