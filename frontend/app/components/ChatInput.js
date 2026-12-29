@@ -15,7 +15,7 @@ export default function ChatInput({
     <>
       <form
         onSubmit={handleSubmit}
-        className="rounded-[18px] border border-[#e3e0e9] bg-white shadow-sm transition focus-within:border-[#b8add9] focus-within:shadow-md"
+        className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] shadow-smfocus-within:border-[var(--primary)] focus-within:shadow-md"
       >
         <textarea
           value={input}
@@ -29,7 +29,7 @@ export default function ChatInput({
           placeholder={placeholder}
           rows={2}
           disabled={loading}
-          className="w-full resize-none bg-transparent px-4 pt-4 text-sm text-[#393645] outline-none placeholder:text-[#9692a0]"
+          className="w-full resize-none bg-transparent px-4 pt-4 text-sm text-[var(--foreground)] outline-none placeholder:text-[var(--muted)]"
         />
 
         <div className="flex items-center justify-between px-3 pb-3">
@@ -40,13 +40,13 @@ export default function ChatInput({
               disabled={uploading}
               aria-label="Attach PDF"
               title="Upload a PDF"
-              className="rounded-lg p-2 text-[#898696] transition hover:bg-[#f3f0f8] hover:text-[#7664bd] disabled:opacity-50"
+              className="rounded-lg p-2 text-[var(--muted)]hover:bg-[var(--primary-light)] hover:text-[var(--primary)] disabled:opacity-50"
             >
               <Icon name="paperclip" size={19} />
             </button>
 
             {showUploadStatus && (
-              <span className="text-xs text-[#9995a2]">
+              <span className="text-xs text-[var(--muted)]">
                 {uploading ? "Uploading document..." : ""}
               </span>
             )}
@@ -56,7 +56,7 @@ export default function ChatInput({
             type="submit"
             disabled={loading || !input.trim()}
             aria-label="Send message"
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#7966c8] text-white transition hover:bg-[#6855b8] disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--primary)] text-whitehover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Icon name="send" size={16} />
           </button>
@@ -67,8 +67,10 @@ export default function ChatInput({
         <p
           className={`mt-3 text-xs ${
             uploadMessage.includes("is ready to use")
-              ? "text-[#438c70]"
-              : "text-red-500"
+              ? "text-[var(--success)]"
+              : uploadMessage.includes("already exists")
+                ? "text-amber-500"
+                : "text-red-500"
           }`}
         >
           {uploadMessage}

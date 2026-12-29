@@ -13,6 +13,10 @@ export default function Home() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // THEME STATE
+  const [theme, setTheme] = useState("light");
+  const [themeReady, setThemeReady] = useState(false);
+
   // DOCUMENT UPLOAD STATE
   const [uploading, setUploading] = useState(false);
   const [uploadMessage, setUploadMessage] = useState("");
@@ -23,13 +27,13 @@ export default function Home() {
   const [documentsLoading, setDocumentsLoading] = useState(false);
   const [documentsError, setDocumentsError] = useState("");
 
-  // REFS
-  const fileInputRef = useRef(null);
-  const messagesEndRef = useRef(null);
-
   // DOCUMENT DELETE STATE
   const [deletingDocumentId, setDeletingDocumentId] = useState(null);
   const [deleteMessage, setDeleteMessage] = useState("");
+
+  // REFS
+  const fileInputRef = useRef(null);
+  const messagesEndRef = useRef(null);
 
   // AUTOMATICALLY SCROLL TO THE LATEST MESSAGE
   useEffect(() => {
@@ -60,6 +64,25 @@ export default function Home() {
     return () => clearTimeout(timer);
   }, [deleteMessage]);
 
+  // LOAD SAVED THEME
+  useEffect(() => {
+    const savedTheme = localStorage.getItem("trove-theme");
+
+    if (savedTheme === "dark" || savedTheme === "light") {
+      setTheme(savedTheme);
+    }
+
+    setThemeReady(true);
+  }, []);
+
+  // APPLY AND SAVE THEME
+  useEffect(() => {
+    if (!themeReady) return;
+
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    localStorage.setItem("trove-theme", theme);
+  }, [theme, themeReady]);
+
   // FETCH UPLOADED DOCUMENTS
   async function fetchDocuments() {
     setDocumentsLoading(true);
@@ -81,7 +104,7 @@ export default function Home() {
     }
   }
 
-  // Delete a document from the knowledge base
+  // DELETE A DOCUMENT FROM THE KNOWLEDGE BASE
   const handleDeleteDocument = async (documentId) => {
     const confirmed = window.confirm(
       "Are you sure you want to delete this document? This action cannot be undone.",
@@ -199,7 +222,7 @@ export default function Home() {
   async function handleIngest(file) {
     if (!file || uploading) return;
 
-    // Clear the input so the same file can be selected again.
+    // CLEAR INPUT SO THE SAME FILE CAN BE SELECTED AGAIN
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -259,16 +282,23 @@ export default function Home() {
     }
   }
 
+  // TOGGLE THEME
+  function toggleTheme() {
+    setTheme((currentTheme) => (currentTheme === "light" ? "dark" : "light"));
+  }
+
   const isNewChat = messages.length === 0;
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#fbfafc] text-[#302d3b]">
+    <div className="flex h-screen overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
       {/* SIDEBAR */}
       <Sidebar
         startNewChat={startNewChat}
         openDocuments={openDocuments}
         loading={loading}
         showDocuments={showDocuments}
+        theme={theme}
+        toggleTheme={toggleTheme}
       />
 
       {/* MAIN WORKSPACE */}
@@ -289,13 +319,13 @@ export default function Home() {
           />
         ) : isNewChat ? (
           /* WELCOME SCREEN */
-          <div className="flex flex-1 items-center px-4 pb-16 md:px-6">
+          <div className="flex flex-1 items-center bg-[var(--background)] px-4 pb-16 md:px-6">
             <div className="mx-auto w-full max-w-[680px]">
-              <h2 className="text-[27px] font-semibold tracking-tight text-[#302d3b] sm:text-[30px]">
+              <h2 className="text-[27px] font-semibold tracking-tight text-[var(--foreground)] sm:text-[30px]">
                 What are we researching today?
               </h2>
 
-              <p className="mt-3 text-sm leading-6 text-[#858194]">
+              <p className="mt-3 text-sm leading-6 text-[var(--muted)]">
                 Upload your research papers and let Trove help you explore them.
               </p>
 
@@ -314,7 +344,7 @@ export default function Home() {
         ) : (
           /* CONVERSATION SCREEN */
           <>
-            <div className="flex-1 overflow-y-auto px-4 py-8 md:px-6">
+            <div className="flex-1 overflow-y-auto bg-[var(--background)] px-4 py-8 md:px-6">
               <div className="mx-auto max-w-[760px] space-y-8">
                 <ChatMessages
                   messages={messages}
@@ -325,7 +355,7 @@ export default function Home() {
             </div>
 
             {/* BOTTOM COMPOSER */}
-            <div className="shrink-0 px-4 pb-6 pt-3 md:px-6">
+            <div className="shrink-0 bg-[var(--background)] px-4 pb-6 pt-3 md:px-6">
               <div className="mx-auto max-w-[760px]">
                 <ChatInput
                   input={input}
@@ -341,9 +371,11 @@ export default function Home() {
                 {uploadMessage && (
                   <p
                     className={`mt-2 text-xs ${
-                      uploadMessage.startsWith("Successfully")
-                        ? "text-[#438c70]"
-                        : "text-red-500"
+                      uploadMessage.includes("is ready to use")
+                        ? "text-[var(--success)]"
+                        : uploadMessage.includes("already exists")
+                          ? "text-amber-500"
+                          : "text-red-500"
                     }`}
                   >
                     {uploadMessage}
@@ -351,7 +383,7 @@ export default function Home() {
                 )}
 
                 {uploading && (
-                  <p className="mt-2 text-xs text-[#898696]">
+                  <p className="mt-2 text-xs text-[var(--muted)]">
                     Uploading document...
                   </p>
                 )}

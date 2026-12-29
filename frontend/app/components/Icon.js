@@ -9,6 +9,10 @@ import {
   X,
   FileText,
   Copy,
+  BookOpen,
+  Moon,
+  Sun,
+  ChevronRight,
 } from "lucide-react";
 
 const icons = {
@@ -22,6 +26,10 @@ const icons = {
   x: X,
   file: FileText,
   copy: Copy,
+  "book-open": BookOpen,
+  moon: Moon,
+  sun: Sun,
+  "chevron-right": ChevronRight,
 };
 
 export default function Icon({ name, size = 20, ...props }) {

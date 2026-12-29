@@ -29,7 +29,7 @@ export default function ChatMessages({ messages, loading, messagesEndRef }) {
           }`}
         >
           <div className="max-w-[88%] min-w-0">
-            <p className="mb-2 text-xs font-medium text-[#898696]">
+            <p className="mb-2 text-xs font-medium text-[var(--muted)]">
               {msg.role === "user" ? "You" : "Trove"}
             </p>
 
@@ -37,8 +37,8 @@ export default function ChatMessages({ messages, loading, messagesEndRef }) {
             <div
               className={`rounded-2xl px-5 py-4 text-sm leading-7 ${
                 msg.role === "user"
-                  ? "rounded-tr-sm bg-[#7966c8] text-white"
-                  : "rounded-tl-sm border border-[#e9e6ed] bg-white text-[#454052] shadow-sm"
+                  ? "rounded-tr-sm bg-[var(--primary)] text-white"
+                  : "rounded-tl-sm border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] shadow-sm"
               }`}
             >
               <div className="break-words">
@@ -47,19 +47,19 @@ export default function ChatMessages({ messages, loading, messagesEndRef }) {
                   components={{
                     h1: ({ ...props }) => (
                       <h1
-                        className="mb-3 mt-5 text-xl font-semibold text-[#302d3b]"
+                        className="mb-3 mt-5 text-xl font-semibold text-[var(--foreground)]"
                         {...props}
                       />
                     ),
                     h2: ({ ...props }) => (
                       <h2
-                        className="mb-3 mt-5 text-lg font-semibold text-[#302d3b]"
+                        className="mb-3 mt-5 text-lg font-semibold text-[var(--foreground)]"
                         {...props}
                       />
                     ),
                     h3: ({ ...props }) => (
                       <h3
-                        className="mb-2 mt-4 text-base font-semibold text-[#302d3b]"
+                        className="mb-2 mt-4 text-base font-semibold text-[var(--foreground)]"
                         {...props}
                       />
                     ),
@@ -81,36 +81,36 @@ export default function ChatMessages({ messages, loading, messagesEndRef }) {
                     li: ({ ...props }) => <li className="pl-1" {...props} />,
                     strong: ({ ...props }) => (
                       <strong
-                        className="font-semibold text-[#302d3b]"
+                        className="font-semibold text-[var(--foreground)]"
                         {...props}
                       />
                     ),
                     blockquote: ({ ...props }) => (
                       <blockquote
-                        className="my-3 border-l-4 border-[#c9bce9] pl-4 italic text-[#777184]"
+                        className="my-3 border-l-4 border-[var(--primary)] pl-4 italic text-[var(--muted)]"
                         {...props}
                       />
                     ),
                     code: ({ inline, ...props }) =>
                       inline ? (
                         <code
-                          className="rounded bg-[#f0edf7] px-1.5 py-0.5 font-mono text-xs text-[#6855b8]"
+                          className="rounded bg-[var(--primary-light)] px-1.5 py-0.5 font-mono text-xs text-[var(--primary)]"
                           {...props}
                         />
                       ) : (
                         <code
-                          className="block overflow-x-auto rounded-xl bg-[#f5f3f8] p-4 font-mono text-xs leading-6 text-[#454052]"
+                          className="block overflow-x-auto rounded-xl bg-[var(--background)] p-4 font-mono text-xs leading-6 text-[var(--foreground)]"
                           {...props}
                         />
                       ),
                     pre: ({ ...props }) => (
                       <pre
-                        className="my-3 overflow-x-auto rounded-xl"
+                        className="my-3 overflow-x-auto rounded-xl border border-[var(--border)]"
                         {...props}
                       />
                     ),
                     table: ({ ...props }) => (
-                      <div className="my-4 overflow-x-auto rounded-xl border border-[#e9e6ed]">
+                      <div className="my-4 overflow-x-auto rounded-xl border border-[var(--border)]">
                         <table
                           className="w-full text-left text-xs"
                           {...props}
@@ -119,13 +119,13 @@ export default function ChatMessages({ messages, loading, messagesEndRef }) {
                     ),
                     th: ({ ...props }) => (
                       <th
-                        className="border-b border-[#e9e6ed] bg-[#f7f5fa] px-3 py-2 font-semibold text-[#393645]"
+                        className="border-b border-[var(--border)] bg-[var(--primary-light)] px-3 py-2 font-semibold text-[var(--foreground)]"
                         {...props}
                       />
                     ),
                     td: ({ ...props }) => (
                       <td
-                        className="border-b border-[#e9e6ed] px-3 py-2"
+                        className="border-b border-[var(--border)] px-3 py-2"
                         {...props}
                       />
                     ),
@@ -138,8 +138,8 @@ export default function ChatMessages({ messages, loading, messagesEndRef }) {
 
             {/* SOURCES */}
             {msg.role === "assistant" && msg.sources?.length > 0 && (
-              <div className="mt-4 border-t border-[#e9e6ed] pt-3">
-                <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-[#6855b8]">
+              <div className="mt-4 border-t border-[var(--border)] pt-3">
+                <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-[var(--primary)]">
                   <Icon name="book-open" size={15} />
                   Sources ({msg.sources.length})
                 </div>
@@ -148,16 +148,20 @@ export default function ChatMessages({ messages, loading, messagesEndRef }) {
                   {msg.sources.map((source, index) => (
                     <div
                       key={source.document_id || index}
-                      className="flex items-start gap-2.5 rounded-lg bg-[#f7f5fa] px-3 py-2.5"
+                      className="flex items-start gap-2.5 rounded-lg bg-[var(--primary-light)] px-3 py-2.5"
                     >
-                      <Icon name="file" size={16} />
+                      <Icon
+                        name="file"
+                        size={16}
+                        className="text-[var(--muted)]"
+                      />
 
                       <div className="min-w-0">
-                        <p className="break-all text-xs font-medium text-[#454052]">
+                        <p className="break-all text-xs font-medium text-[var(--foreground)]">
                           {source.source}
                         </p>
 
-                        <p className="mt-1 text-[11px] text-[#898696]">
+                        <p className="mt-1 text-[11px] text-[var(--muted)]">
                           Pages: {source.pages.join(", ")}
                         </p>
                       </div>
@@ -171,7 +175,7 @@ export default function ChatMessages({ messages, loading, messagesEndRef }) {
             {msg.role === "assistant" && (
               <button
                 onClick={() => handleCopy(msg)}
-                className="mt-2 flex items-center gap-1.5 text-xs text-[#9386bd] transition hover:text-[#6855b8]"
+                className="mt-2 flex items-center gap-1.5 text-xs text-[var(--muted)] hover:text-[var(--primary)]"
               >
                 <Icon name="copy" size={14} />
                 {copiedMessageId === msg.id ? "Copied!" : "Copy Response"}
@@ -184,17 +188,19 @@ export default function ChatMessages({ messages, loading, messagesEndRef }) {
       {/* LOADING INDICATOR */}
       {loading && (
         <div className="flex items-center gap-3">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#eae6f5] text-[#7966c8]">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--primary-light)] text-[var(--primary)]">
             <Icon name="sparkles" size={17} />
           </div>
 
-          <div className="flex items-center gap-2 rounded-2xl rounded-tl-sm border border-[#e9e6ed] bg-white px-4 py-3 shadow-sm">
-            <span className="text-sm text-[#898696]">Trove is researching</span>
+          <div className="flex items-center gap-2 rounded-2xl rounded-tl-sm border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-sm">
+            <span className="text-sm text-[var(--muted)]">
+              Trove is researching
+            </span>
 
             <div className="flex items-center gap-1">
-              <span className="h-1 w-1 animate-bounce rounded-full bg-[#9386bd]" />
-              <span className="h-1 w-1 animate-bounce rounded-full bg-[#9386bd] [animation-delay:150ms]" />
-              <span className="h-1 w-1 animate-bounce rounded-full bg-[#9386bd] [animation-delay:300ms]" />
+              <span className="h-1 w-1 animate-bounce rounded-full bg-[var(--primary)]" />
+              <span className="h-1 w-1 animate-bounce rounded-full bg-[var(--primary)] [animation-delay:150ms]" />
+              <span className="h-1 w-1 animate-bounce rounded-full bg-[var(--primary)] [animation-delay:300ms]" />
             </div>
           </div>
         </div>

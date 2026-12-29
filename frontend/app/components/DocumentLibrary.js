@@ -13,26 +13,26 @@ export default function DocumentLibrary({
   uploading,
 }) {
   return (
-    <div className="flex-1 overflow-y-auto px-6 py-10 md:px-12">
+    <div className="flex-1 overflow-y-auto bg-[var(--background)] px-6 py-10 md:px-12">
       <div className="mx-auto max-w-3xl">
         {/* HEADER */}
         <div className="mb-8">
-          <p className="text-xs font-medium uppercase tracking-wider text-[#9386bd]">
+          <p className="text-xs font-medium uppercase tracking-wider text-[var(--primary)]">
             Your workspace
           </p>
 
-          <h2 className="mt-2 text-3xl font-semibold tracking-tight text-[#302d3b]">
+          <h2 className="mt-2 text-3xl font-semibold tracking-tight text-[var(--foreground)]">
             My Documents
           </h2>
 
-          <p className="mt-3 text-sm text-[#858194]">
+          <p className="mt-3 text-sm text-[var(--muted)]">
             All your uploaded research papers in one place.
           </p>
         </div>
 
         {/* DOCUMENT COUNT AND ACTIONS */}
         <div className="mb-5 flex items-center justify-between">
-          <p className="text-sm font-medium text-[#51496d]">
+          <p className="text-sm font-medium text-[var(--foreground)]">
             {documents.length}{" "}
             {documents.length === 1 ? "document" : "documents"}
           </p>
@@ -40,7 +40,7 @@ export default function DocumentLibrary({
           <div className="flex items-center gap-4">
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="rounded-xl bg-[#7966c8] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#6855b8] disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-medium text-white hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
               disabled={uploading}
             >
               {uploading ? "Uploading..." : "+ Upload PDF"}
@@ -49,7 +49,7 @@ export default function DocumentLibrary({
             <button
               onClick={fetchDocuments}
               disabled={documentsLoading}
-              className="text-xs font-medium text-[#7966c8] hover:text-[#6855b8] disabled:opacity-50"
+              className="text-xs font-medium text-[var(--primary)] hover:text-[var(--primary-hover)] disabled:opacity-50"
             >
               {documentsLoading ? "Refreshing..." : "Refresh"}
             </button>
@@ -63,12 +63,12 @@ export default function DocumentLibrary({
             aria-live="polite"
             className={`mb-5 rounded-xl border px-4 py-3 ${
               uploading
-                ? "border-[#e2dcf0] bg-[#f5f2fb] text-[#6855b8]"
+                ? "border-[var(--border)] bg-[var(--primary-light)] text-[var(--primary)]"
                 : uploadMessage.includes("already exists")
-                  ? "border-amber-100 bg-amber-50 text-amber-700"
+                  ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300"
                   : uploadMessage.includes("is ready to use")
-                    ? "border-green-100 bg-green-50 text-green-700"
-                    : "border-red-100 bg-red-50 text-red-600"
+                    ? "border-green-200 bg-green-50 text-green-700 dark:border-green-900 dark:bg-green-950 dark:text-green-300"
+                    : "border-red-200 bg-red-50 text-red-600 dark:border-red-900 dark:bg-red-950 dark:text-red-300"
             }`}
           >
             <p className="text-sm">{uploadMessage}</p>
@@ -82,8 +82,8 @@ export default function DocumentLibrary({
             aria-live="polite"
             className={`mb-5 rounded-xl border px-4 py-3 ${
               deleteMessage.includes("successfully")
-                ? "border-green-100 bg-green-50 text-green-700"
-                : "border-red-100 bg-red-50 text-red-600"
+                ? "border-green-200 bg-green-50 text-green-700 dark:border-green-900 dark:bg-green-950 dark:text-green-300"
+                : "border-red-200 bg-red-50 text-red-600 dark:border-red-900 dark:bg-red-950 dark:text-red-300"
             }`}
           >
             <p className="text-sm">{deleteMessage}</p>
@@ -92,39 +92,41 @@ export default function DocumentLibrary({
 
         {/* LOADING STATE */}
         {documentsLoading && documents.length === 0 ? (
-          <div className="rounded-2xl border border-[#e9e6ed] bg-white p-10 text-center">
-            <p className="text-sm text-[#858194]">Loading your documents...</p>
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-10 text-center">
+            <p className="text-sm text-[var(--muted)]">
+              Loading your documents...
+            </p>
           </div>
         ) : documentsError ? (
           /* ERROR STATE */
-          <div className="rounded-2xl border border-red-100 bg-white p-8 text-center">
+          <div className="rounded-2xl border border-red-200 bg-[var(--surface)] p-8 text-center dark:border-red-900">
             <p className="text-sm text-red-500">{documentsError}</p>
 
             <button
               onClick={fetchDocuments}
-              className="mt-4 text-sm font-medium text-[#7966c8]"
+              className="mt-4 text-sm font-medium text-[var(--primary)]"
             >
               Try again
             </button>
           </div>
         ) : documents.length === 0 ? (
           /* EMPTY STATE */
-          <div className="rounded-2xl border border-dashed border-[#ded8eb] bg-white/70 px-6 py-16 text-center">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#eae5f5] text-[#7966c8]">
+          <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)]/70 px-6 py-16 text-center">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--primary-light)] text-[var(--primary)]">
               <Icon name="files" size={25} />
             </div>
 
-            <h3 className="text-base font-semibold text-[#393645]">
+            <h3 className="text-base font-semibold text-[var(--foreground)]">
               No documents yet
             </h3>
 
-            <p className="mt-2 text-sm text-[#898696]">
+            <p className="mt-2 text-sm text-[var(--muted)]">
               Upload a research paper to start building your knowledge base.
             </p>
 
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="mt-6 rounded-xl bg-[#7966c8] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#6855b8]"
+              className="mt-6 rounded-xl bg-[var(--primary)] px-5 py-2.5 text-sm font-medium text-white   hover:bg-[var(--primary-hover)]"
             >
               Upload a PDF
             </button>
@@ -135,31 +137,31 @@ export default function DocumentLibrary({
             {documents.map((doc) => (
               <div
                 key={doc.document_id}
-                className="flex items-center gap-4 rounded-2xl border border-[#e9e6ed] bg-white p-4 shadow-sm transition hover:border-[#d4cbea]"
+                className="flex items-center gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm hover:border-[var(--primary)]"
               >
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#f0ecfa] text-[#7966c8]">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-light)] text-[var(--primary)]">
                   <Icon name="file" size={23} />
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <h3 className="truncate text-sm font-semibold text-[#393645]">
+                  <h3 className="truncate text-sm font-semibold text-[var(--foreground)]">
                     {doc.source}
                   </h3>
 
-                  <p className="mt-1 text-xs text-[#898696]">
+                  <p className="mt-1 text-xs text-[var(--muted)]">
                     {doc.chunks_count} indexed chunks
                   </p>
                 </div>
 
                 <div className="flex shrink-0 items-center gap-3">
-                  <span className="rounded-full bg-[#edf5ef] px-3 py-1 text-[10px] font-medium text-[#438c70]">
+                  <span className="rounded-full bg-green-100 px-3 py-1 text-[10px] font-medium text-green-700 dark:bg-green-950 dark:text-green-300">
                     Ready to use
                   </span>
 
                   <button
                     onClick={() => handleDeleteDocument(doc.document_id)}
                     disabled={deletingDocumentId === doc.document_id}
-                    className="rounded-lg px-3 py-2 text-xs font-medium text-red-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="rounded-lg px-3 py-2 text-xs font-medium text-red-400 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-red-950"
                   >
                     {deletingDocumentId === doc.document_id
                       ? "Deleting..."
