@@ -1,6 +1,7 @@
 import os
 import tempfile
 from pathlib import Path
+from uuid import UUID
 
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,6 +14,24 @@ from typing import Literal
 
 from agent import agent_graph
 from rag import ingest_document, list_documents, delete_document
+
+from fastapi import Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from database import get_db
+from models import User
+from schemas import UserCreate, UserResponse
+from auth import hash_password
+from schemas import UserLogin, TokenResponse
+from auth import verify_password, create_access_token
+from auth import get_current_user
+from models import Conversation
+from schemas import ConversationCreate, ConversationUpdate, ConversationResponse
+from models import Message
+from schemas import MessageResponse
+from datetime import datetime, timezone
+from schemas import MessageCreate, MessageResponse
+from models import Message
 
 # Load environment variables
 load_dotenv()
@@ -33,13 +52,9 @@ app.add_middleware(
 MAX_FILE_SIZE = 10 * 1024 * 1024
 
 # Define request and response models
-class ConversationMessage(BaseModel):
-    role: Literal["user", "assistant"]
-    content: str = Field(min_length=1)
-
 class ChatRequest(BaseModel):
+    conversation_id: UUID
     message: str = Field(min_length=1)
-    history: list[ConversationMessage] = Field(default_factory=list)
 
 class SourceReference(BaseModel):
     source: str
@@ -110,21 +125,277 @@ def extract_sources(messages):
         
     return list(sources.values())
 
-# Chat endpoint
-@app.post("/chat", response_model=ChatResponse)
-async def chat(request: ChatRequest):
+# Authentication Endpoint
+@app.get("/auth/me", response_model=UserResponse)
+def get_user_profile(
+    current_user: User = Depends(get_current_user)
+):
+    return current_user
 
+# Registration endpoint
+@app.post(
+    "/auth/register",
+    response_model=UserResponse,
+    status_code=status.HTTP_201_CREATED
+)
+def register_user(
+    user_data: UserCreate,
+    db: Session = Depends(get_db)
+):
+    # Check if user already exists
+    existing_user = db.query(User).filter(
+        User.email == user_data.email
+    ).first()
+
+    if existing_user:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Email already registered"
+        )
+
+    # Hash the password
+    hashed_password = hash_password(user_data.password)
+
+    # Create new user
+    new_user = User(
+        email=user_data.email,
+        hashed_password=hashed_password
+    )
+
+    # Save user to database
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+
+    return new_user
+
+@app.post(
+    "/auth/login",
+    response_model=TokenResponse
+)
+def login_user(
+    user_data: UserLogin,
+    db: Session = Depends(get_db)
+):
+    # Find user by email
+    user = db.query(User).filter(
+        User.email == user_data.email
+    ).first()
+
+    # Verify user credentials
+    if not user or not verify_password(
+        user_data.password,
+        user.hashed_password
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password",
+            headers={"WWW-Authenticate": "Bearer"}
+        )
+
+    # Generate JWT access token
+    access_token = create_access_token(user.id)
+
+    return {
+        "access_token": access_token,
+        "token_type": "bearer"
+    }
+    
+# Conversations endpoint
+@app.post(
+    "/conversations",
+    response_model=ConversationResponse,
+    status_code=status.HTTP_201_CREATED
+)
+def create_conversation(
+    conversation_data: ConversationCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    new_conversation = Conversation(
+        title=conversation_data.title,
+        user_id=current_user.id
+    )
+
+    db.add(new_conversation)
+    db.commit()
+    db.refresh(new_conversation)
+
+    return new_conversation
+
+@app.get(
+    "/conversations",
+    response_model=list[ConversationResponse]
+)
+def get_conversations(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    conversations = db.query(Conversation).filter(
+        Conversation.user_id == current_user.id
+    ).order_by(
+        Conversation.updated_at.desc()
+    ).all()
+
+    return conversations
+
+# Update a conversation's title
+@app.patch("/conversations/{conversation_id}", response_model=ConversationResponse)
+def update_conversation(
+    conversation_id: UUID,
+    request: ConversationUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    conversation = db.query(Conversation).filter(
+        Conversation.id == conversation_id,
+        Conversation.user_id == current_user.id
+    ).first()
+
+    if not conversation:
+        raise HTTPException(
+            status_code=404,
+            detail="Conversation not found."
+        )
+
+    conversation.title = request.title.strip()
+
+    db.commit()
+    db.refresh(conversation)
+
+    return conversation
+
+# Get messages for a specific conversation
+@app.get(
+    "/conversations/{conversation_id}/messages",
+    response_model=list[MessageResponse]
+)
+def get_conversation_messages(
+    conversation_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    # Verify conversation belongs to the authenticated user
+    conversation = db.query(Conversation).filter(
+        Conversation.id == conversation_id,
+        Conversation.user_id == current_user.id
+    ).first()
+
+    if not conversation:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found"
+        )
+
+    # Fetch messages belonging to the conversation
+    messages = db.query(Message).filter(
+        Message.conversation_id == conversation_id
+    ).order_by(
+        Message.created_at.asc()
+    ).all()
+
+    return messages
+
+@app.post(
+    "/conversations/{conversation_id}/messages",
+    response_model=MessageResponse,
+    status_code=status.HTTP_201_CREATED
+)
+def create_message(
+    conversation_id: UUID,
+    message_data: MessageCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    # Verify conversation belongs to authenticated user
+    conversation = db.query(Conversation).filter(
+        Conversation.id == conversation_id,
+        Conversation.user_id == current_user.id
+    ).first()
+
+    if not conversation:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found"
+        )
+
+    # Create message
+    new_message = Message(
+        conversation_id=conversation_id,
+        role=message_data.role,
+        content=message_data.content
+    )
+
+    db.add(new_message)
+
+    # Update conversation's last updated timestamp
+    conversation.updated_at = datetime.now(timezone.utc)
+
+    db.commit()
+    db.refresh(new_message)
+
+    return new_message
+
+# Delete conversation endpoint
+@app.delete(
+    "/conversations/{conversation_id}",
+    status_code=status.HTTP_204_NO_CONTENT
+)
+def delete_conversation(
+    conversation_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    conversation = db.query(Conversation).filter(
+        Conversation.id == conversation_id,
+        Conversation.user_id == current_user.id
+    ).first()
+
+    if not conversation:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found"
+        )
+
+    db.delete(conversation)
+    db.commit()
+
+# Chat endpoint
+
+@app.post("/chat", response_model=ChatResponse)
+async def chat(
+    request: ChatRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
     if not request.message.strip():
         raise HTTPException(
             status_code=400,
             detail="Message cannot be empty."
         )
 
+    # Verify that the conversation belongs to the logged-in user
+    conversation = db.query(Conversation).filter(
+        Conversation.id == request.conversation_id,
+        Conversation.user_id == current_user.id
+    ).first()
+
+    if not conversation:
+        raise HTTPException(
+            status_code=404,
+            detail="Conversation not found."
+        )
+
     try:
-        # Convert previous conversation messages into LangChain messages
+        # Retrieve previous messages from PostgreSQL
+        previous_messages = db.query(Message).filter(
+            Message.conversation_id == request.conversation_id
+        ).order_by(Message.created_at.asc()).all()
+
+        # Convert database messages into LangChain messages
         history_messages = []
 
-        for msg in request.history:
+        for msg in previous_messages:
             if msg.role == "user":
                 history_messages.append(
                     HumanMessage(content=msg.content)
@@ -133,6 +404,21 @@ async def chat(request: ChatRequest):
                 history_messages.append(
                     AIMessage(content=msg.content)
                 )
+
+        # Save the current user message
+        user_message = Message(
+            conversation_id=request.conversation_id,
+            role="user",
+            content=request.message.strip()
+        )
+        
+        # Set conversation title from the first user message
+        if len(previous_messages) == 0:
+            conversation.title = request.message.strip()[:50]
+            db.commit()
+
+        db.add(user_message)
+        db.commit()
 
         # Prepare the initial LangGraph state
         initial_state = {
@@ -150,16 +436,35 @@ async def chat(request: ChatRequest):
         # Execute the agent without blocking the event loop
         result = await run_in_threadpool(
             agent_graph.invoke,
-            initial_state
+            initial_state,
+            config={
+                "configurable": {
+                    "user_id": str(current_user.id)
+                }
+            }
         )
 
         # Extract the final answer
         final_message = result["messages"][-1].content
         response_text = extract_response_text(final_message)
 
-        # Extract workflow activity
+        # Extract workflow activity and sources
         steps = result.get("agent_steps", [])
         sources = extract_sources(result["messages"])
+
+        # Save Trove's response
+        assistant_message = Message(
+            conversation_id=request.conversation_id,
+            role="assistant",
+            content=response_text
+        )
+
+        db.add(assistant_message)
+
+        # Update conversation activity timestamp
+        conversation.updated_at = datetime.now(timezone.utc)
+
+        db.commit()
 
         return ChatResponse(
             response=response_text,
@@ -167,7 +472,14 @@ async def chat(request: ChatRequest):
             sources=sources
         )
 
-    except Exception:
+    except Exception as error:
+        import traceback
+
+        db.rollback()
+
+        print("CHAT ERROR:", repr(error))
+        traceback.print_exc()
+
         raise HTTPException(
             status_code=500,
             detail="An error occurred while processing your question."
@@ -175,7 +487,10 @@ async def chat(request: ChatRequest):
 
 # PDF document ingestion endpoint
 @app.post("/ingest", response_model=IngestResponse)
-async def ingest(file: UploadFile = File(...)):
+async def ingest(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user)
+):
 
     if not file.filename or Path(file.filename).suffix.lower() != ".pdf":
         raise HTTPException(
@@ -213,7 +528,8 @@ async def ingest(file: UploadFile = File(...)):
             result = await run_in_threadpool(
                 ingest_document,
                 temp_path,
-                file.filename
+                file.filename,
+                str(current_user.id)
             )
 
         finally:
@@ -247,10 +563,15 @@ async def ingest(file: UploadFile = File(...)):
 
 # Get all uploaded documents
 @app.get("/documents", response_model=list[DocumentResponse])
-async def get_documents():
+async def get_documents(
+    current_user: User = Depends(get_current_user)
+):
 
     try:
-        documents = await run_in_threadpool(list_documents)
+        documents = await run_in_threadpool(
+            list_documents,
+            str(current_user.id)
+        )
 
         return documents
 
@@ -262,12 +583,16 @@ async def get_documents():
 
 # Delete an uploaded document
 @app.delete("/documents/{document_id}")
-async def remove_document(document_id: str):
+async def remove_document(
+    document_id: str,
+    current_user: User = Depends(get_current_user)
+):
 
     try:
         deleted_chunks = await run_in_threadpool(
             delete_document,
-            document_id
+            document_id,
+            str(current_user.id)
         )
 
         if deleted_chunks == 0:

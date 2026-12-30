@@ -1,19 +1,34 @@
 from langchain_core.tools import tool
+from langchain_core.runnables import RunnableConfig
+
 from rag import search_documents
 
-@tool(response_format="content_and_artifact")
-def search_knowledge_base(query: str) -> tuple[str, list[dict]]:
-    """
-    Search the knowledge base for relevant information.
 
-    Use this tool to retrieve relevant content from previously
-    uploaded research documents before answering questions.
+@tool(response_format="content_and_artifact")
+def search_knowledge_base(
+    query: str,
+    config: RunnableConfig
+) -> tuple[str, list[dict]]:
+    """
+    Search the authenticated user's knowledge base for relevant information.
+
+    Retrieve relevant content from the user's previously uploaded
+    research documents before answering questions.
     """
 
     if not query or not query.strip():
         return "Please provide a valid search query.", []
 
-    results = search_documents(query.strip(), n_results=3)
+    user_id = config.get("configurable", {}).get("user_id")
+
+    if not user_id:
+        return "Unable to identify the authenticated user.", []
+
+    results = search_documents(
+        query.strip(),
+        user_id=user_id,
+        n_results=3
+    )
 
     if not results:
         return "No relevant documents found in the knowledge base.", []

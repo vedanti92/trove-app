@@ -92,9 +92,14 @@ def chunk_text(text, chunk_size=1000, chunk_overlap=200):
 
 
 # Check whether a PDF has already been uploaded
-def is_duplicate_document(collection, file_hash):
+def is_duplicate_document(collection, file_hash, user_id):
     results = collection.get(
-        where={"file_hash": file_hash},
+        where={
+            "$and": [
+                {"file_hash": file_hash},
+                {"user_id": str(user_id)}
+            ]
+        },
         include=["metadatas"],
         limit=1
     )
@@ -103,7 +108,7 @@ def is_duplicate_document(collection, file_hash):
 
 
 # Ingest a document by chunking it and storing in ChromaDB
-def ingest_document(file_path, source_name=None):
+def ingest_document(file_path, source_name, user_id):
     # Calculate the file hash before processing
     file_hash = calculate_file_hash(file_path)
 
@@ -112,7 +117,7 @@ def ingest_document(file_path, source_name=None):
     collection = get_or_create_collection(client)
 
     # Prevent duplicate uploads
-    if is_duplicate_document(collection, file_hash):
+    if is_duplicate_document(collection, file_hash, user_id):
         raise ValueError(
             "This PDF has already been uploaded."
         )
@@ -138,6 +143,7 @@ def ingest_document(file_path, source_name=None):
 
             metadatas.append({
                 "document_id": document_id,
+                "user_id": str(user_id),
                 "source": source_name or Path(file_path).name,
                 "file_hash": file_hash,
                 "page_number": page["page_number"],
@@ -166,7 +172,7 @@ def ingest_document(file_path, source_name=None):
 
 
 # Search the vector database for chunks matching a query
-def search_documents(query, n_results=3):
+def search_documents(query, user_id, n_results=3):
     if not query or not query.strip():
         raise ValueError("Search query cannot be empty.")
 
@@ -176,7 +182,14 @@ def search_documents(query, n_results=3):
     client = get_chroma_client()
     collection = get_or_create_collection(client)
 
-    total_chunks = collection.count()
+    user_filter = {"user_id": str(user_id)}
+
+    total_chunks = len(
+        collection.get(
+            where=user_filter,
+            include=[]
+        )["ids"]
+    )
 
     if total_chunks == 0:
         return []
@@ -187,6 +200,7 @@ def search_documents(query, n_results=3):
     results = collection.query(
         query_texts=[query.strip()],
         n_results=n_results,
+        where=user_filter,
         include=["documents", "metadatas", "distances"]
     )
 
@@ -209,11 +223,12 @@ def search_documents(query, n_results=3):
 
 
 # List all ingested documents
-def list_documents():
+def list_documents(user_id):
     client = get_chroma_client()
     collection = get_or_create_collection(client)
 
     results = collection.get(
+        where={"user_id": str(user_id)},
         include=["metadatas"]
     )
 
@@ -241,7 +256,7 @@ def list_documents():
 
 
 # Delete a document and all its associated chunks from the database
-def delete_document(document_id):
+def delete_document(document_id, user_id):
     if not document_id or not document_id.strip():
         raise ValueError("Document ID cannot be empty.")
 
@@ -250,7 +265,12 @@ def delete_document(document_id):
 
     # Find all chunks belonging to this document
     results = collection.get(
-        where={"document_id": document_id},
+        where={
+            "$and": [
+                {"document_id": document_id},
+                {"user_id": str(user_id)}
+            ]
+        },
         include=["metadatas"]
     )
 
