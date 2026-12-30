@@ -3,7 +3,6 @@ from langchain_core.runnables import RunnableConfig
 
 from rag import search_documents
 
-
 @tool(response_format="content_and_artifact")
 def search_knowledge_base(
     query: str,

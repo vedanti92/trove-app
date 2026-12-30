@@ -12,7 +12,6 @@ from langchain_core.messages import SystemMessage
 
 from tools import search_knowledge_base
 
-
 # Load environment variables
 load_dotenv()
 
@@ -24,13 +23,11 @@ if not GOOGLE_API_KEY:
         "GOOGLE_API_KEY is missing. Please check your backend .env file."
     )
 
-
 # Initialize Gemini
 llm = ChatGoogleGenerativeAI(
     model="gemini-3.5-flash-lite",
     google_api_key=GOOGLE_API_KEY
 )
-
 
 # Register tools with Gemini
 tools = [
@@ -39,12 +36,10 @@ tools = [
 
 llm_with_tools = llm.bind_tools(tools)
 
-
 # Define the state shared between graph nodes
 class AgentState(TypedDict):
     messages: Annotated[list, add_messages]
     agent_steps: list
-
 
 # Instructions given to Gemini
 SYSTEM_PROMPT = """
@@ -76,7 +71,6 @@ Guidelines:
 
 7. Provide clear, comprehensive, and well-structured answers.
 """
-
 
 # Agent node: Gemini decides whether to answer or call a tool
 def agent_node(state: AgentState):
@@ -115,7 +109,6 @@ def agent_node(state: AgentState):
         "agent_steps": steps
     }
 
-
 # Build the LangGraph workflow
 def build_agent_graph():
 
@@ -141,7 +134,6 @@ def build_agent_graph():
     graph = graph_builder.compile()
 
     return graph
-
 
 # Create the graph instance
 agent_graph = build_agent_graph()

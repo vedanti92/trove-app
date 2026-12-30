@@ -7,11 +7,9 @@ from uuid import uuid4
 from pypdf import PdfReader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-
 # Create a persistent ChromaDB client that saves data to disk
 BASE_DIR = Path(__file__).resolve().parent
 CHROMA_DB_PATH = BASE_DIR / "chroma_db"
-
 
 def get_chroma_client():
     client = chromadb.PersistentClient(
@@ -20,7 +18,6 @@ def get_chroma_client():
     )
     return client
 
-
 # Get or create the vector collection with cosine similarity
 def get_or_create_collection(client):
     collection = client.get_or_create_collection(
@@ -28,7 +25,6 @@ def get_or_create_collection(client):
         metadata={"hnsw:space": "cosine"}
     )
     return collection
-
 
 # Calculate SHA-256 hash of a PDF file
 def calculate_file_hash(file_path):
@@ -39,7 +35,6 @@ def calculate_file_hash(file_path):
             sha256.update(chunk)
 
     return sha256.hexdigest()
-
 
 # Extract text from a PDF file and return a list of pages with their content
 def extract_pdf_pages(file_path):
@@ -68,7 +63,6 @@ def extract_pdf_pages(file_path):
 
     return pages
 
-
 # Split text into overlapping chunks for better retrieval
 def chunk_text(text, chunk_size=1000, chunk_overlap=200):
     if not isinstance(text, str) or not text.strip():
@@ -90,7 +84,6 @@ def chunk_text(text, chunk_size=1000, chunk_overlap=200):
 
     return splitter.split_text(text)
 
-
 # Check whether a PDF has already been uploaded
 def is_duplicate_document(collection, file_hash, user_id):
     results = collection.get(
@@ -105,7 +98,6 @@ def is_duplicate_document(collection, file_hash, user_id):
     )
 
     return bool(results["ids"])
-
 
 # Ingest a document by chunking it and storing in ChromaDB
 def ingest_document(file_path, source_name, user_id):
@@ -170,7 +162,6 @@ def ingest_document(file_path, source_name, user_id):
         "chunks_created": len(documents)
     }
 
-
 # Search the vector database for chunks matching a query
 def search_documents(query, user_id, n_results=3):
     if not query or not query.strip():
@@ -221,7 +212,6 @@ def search_documents(query, user_id, n_results=3):
 
     return formatted_results
 
-
 # List all ingested documents
 def list_documents(user_id):
     client = get_chroma_client()
@@ -253,7 +243,6 @@ def list_documents(user_id):
         documents[document_id]["chunks_count"] += 1
 
     return list(documents.values())
-
 
 # Delete a document and all its associated chunks from the database
 def delete_document(document_id, user_id):
