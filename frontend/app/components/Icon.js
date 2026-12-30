@@ -15,6 +15,7 @@ import {
   ChevronRight,
   Pencil,
   Trash2,
+  LogOut,
 } from "lucide-react";
 
 const icons = {
@@ -34,6 +35,7 @@ const icons = {
   "chevron-right": ChevronRight,
   pencil: Pencil,
   "trash-2": Trash2,
+  "log-out": LogOut,
 };
 
 export default function Icon({ name, size = 20, ...props }) {
