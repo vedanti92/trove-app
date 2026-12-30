@@ -10,10 +10,13 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.messages import SystemMessage
 
-from tools import search_knowledge_base
+from .tools import search_knowledge_base
+
+from pathlib import Path
 
 # Load environment variables
-load_dotenv()
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BACKEND_DIR / ".env")
 
 # Validate the Gemini API key
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")

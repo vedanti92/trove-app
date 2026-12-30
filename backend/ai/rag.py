@@ -8,8 +8,8 @@ from pypdf import PdfReader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 # Create a persistent ChromaDB client that saves data to disk
-BASE_DIR = Path(__file__).resolve().parent
-CHROMA_DB_PATH = BASE_DIR / "chroma_db"
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+CHROMA_DB_PATH = BACKEND_DIR / "chroma_db"
 
 def get_chroma_client():
     client = chromadb.PersistentClient(

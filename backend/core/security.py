@@ -14,11 +14,11 @@ from fastapi.security import OAuth2PasswordBearer
 
 from sqlalchemy.orm import Session
 
-from database import get_db
-from models import User
+from database.connection import get_db
+from database.models import User
 
 # Load environment variables
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 # JWT configuration
