@@ -6,12 +6,20 @@ import ChatWorkspace from "./components/ChatWorkspace";
 import ChatMessages from "./components/ChatMessages";
 import ChatInput from "./components/ChatInput";
 import DocumentLibrary from "./components/DocumentLibrary";
+import AuthForm from "./components/AuthForm";
 
 export default function Home() {
   // CHAT STATE
   const [messages, setMessages] = useState([]);
+  const [conversationId, setConversationId] = useState(null);
+  const [conversations, setConversations] = useState([]);
+  const [conversationsLoading, setConversationsLoading] = useState(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // AUTHENTICATION STATE
+  const [token, setToken] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
   // THEME STATE
   const [theme, setTheme] = useState("light");
@@ -34,6 +42,38 @@ export default function Home() {
   // REFS
   const fileInputRef = useRef(null);
   const messagesEndRef = useRef(null);
+
+  // RESTORE SESSION ON PAGE LOAD
+  useEffect(() => {
+    async function restoreSession() {
+      const savedToken = localStorage.getItem("trove-token");
+
+      if (!savedToken) {
+        setAuthLoading(false);
+        return;
+      }
+
+      try {
+        const res = await fetch("http://localhost:8000/auth/me", {
+          headers: {
+            Authorization: `Bearer ${savedToken}`,
+          },
+        });
+
+        if (!res.ok) {
+          throw new Error("Session expired");
+        }
+
+        setToken(savedToken);
+      } catch {
+        localStorage.removeItem("trove-token");
+      } finally {
+        setAuthLoading(false);
+      }
+    }
+
+    restoreSession();
+  }, []);
 
   // AUTOMATICALLY SCROLL TO THE LATEST MESSAGE
   useEffect(() => {
@@ -83,14 +123,36 @@ export default function Home() {
     localStorage.setItem("trove-theme", theme);
   }, [theme, themeReady]);
 
+  // FETCH CONVERSATIONS WHEN TOKEN CHANGES
+  useEffect(() => {
+    if (token) {
+      fetchConversations();
+    } else {
+      setConversations([]);
+    }
+  }, [token]);
+
   // FETCH UPLOADED DOCUMENTS
+
   async function fetchDocuments() {
+    if (!token) return;
+
     setDocumentsLoading(true);
     setDocumentsError("");
 
     try {
-      const res = await fetch("http://localhost:8000/documents");
+      const res = await fetch("http://localhost:8000/documents", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
       const data = await res.json();
+
+      if (res.status === 401) {
+        handleLogout();
+        return;
+      }
 
       if (!res.ok) {
         throw new Error(data.detail || "Failed to retrieve documents.");
@@ -101,6 +163,145 @@ export default function Home() {
       setDocumentsError(error.message || "Could not connect to the server.");
     } finally {
       setDocumentsLoading(false);
+    }
+  }
+
+  // FETCH CONVERSATIONS
+  async function fetchConversations() {
+    if (!token) return;
+
+    setConversationsLoading(true);
+
+    try {
+      const res = await fetch("http://localhost:8000/conversations", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await res.json();
+
+      if (res.status === 401) {
+        handleLogout();
+        return;
+      }
+
+      if (!res.ok) {
+        throw new Error(data.detail || "Failed to fetch conversations.");
+      }
+
+      setConversations(data);
+    } catch (error) {
+      console.error("Error fetching conversations:", error);
+    } finally {
+      setConversationsLoading(false);
+    }
+  }
+
+  // LOAD A SPECIFIC CONVERSATION
+  async function loadConversation(id) {
+    if (!token) return;
+
+    try {
+      const res = await fetch(
+        `http://localhost:8000/conversations/${id}/messages`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      const data = await res.json();
+
+      if (res.status === 401) {
+        handleLogout();
+        return;
+      }
+
+      if (!res.ok) {
+        throw new Error(data.detail || "Failed to load conversation.");
+      }
+
+      setConversationId(id);
+
+      setMessages(
+        data.map((msg) => ({
+          id: msg.id,
+          role: msg.role,
+          content: msg.content,
+        })),
+      );
+
+      setShowDocuments(false);
+    } catch (error) {
+      console.error("Error loading conversation:", error);
+    }
+  }
+
+  // RENAME A CONVERSATION
+  async function handleRenameConversation(id, title) {
+    try {
+      const res = await fetch(`http://localhost:8000/conversations/${id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ title }),
+      });
+
+      const data = await res.json();
+
+      if (res.status === 401) {
+        handleLogout();
+        return;
+      }
+
+      if (!res.ok) {
+        throw new Error(data.detail || "Failed to rename conversation.");
+      }
+
+      setConversations((prev) =>
+        prev.map((conversation) =>
+          conversation.id === id ? data : conversation,
+        ),
+      );
+    } catch (error) {
+      console.error("Error renaming conversation:", error);
+    }
+  }
+
+  // DELETE A CONVERSATION
+  async function handleDeleteConversation(id) {
+    try {
+      const res = await fetch(`http://localhost:8000/conversations/${id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (res.status === 401) {
+        handleLogout();
+        return;
+      }
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.detail || "Failed to delete conversation.");
+      }
+
+      setConversations((prev) =>
+        prev.filter((conversation) => conversation.id !== id),
+      );
+
+      if (conversationId === id) {
+        setConversationId(null);
+        setMessages([]);
+      }
+    } catch (error) {
+      console.error("Error deleting conversation:", error);
     }
   }
 
@@ -118,7 +319,15 @@ export default function Home() {
     try {
       const res = await fetch(`http://localhost:8000/documents/${documentId}`, {
         method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
       });
+
+      if (res.status === 401) {
+        handleLogout();
+        return;
+      }
 
       const data = await res.json();
 
@@ -147,23 +356,37 @@ export default function Home() {
     if (loading) return;
 
     setMessages([]);
+    setConversationId(null);
     setInput("");
     setUploadMessage("");
     setShowDocuments(false);
   }
 
+  // HANDLE AUTHENTICATION SUCCESS
+  function handleAuthSuccess(accessToken) {
+    localStorage.setItem("trove-token", accessToken);
+    setToken(accessToken);
+  }
+
+  // HANDLE LOGOUT
+  function handleLogout() {
+    localStorage.removeItem("trove-token");
+
+    setToken(null);
+    setMessages([]);
+    setConversationId(null);
+    setInput("");
+    setShowDocuments(false);
+  }
+
   // SEND MESSAGE TO TROVE
+
   async function handleSubmit(e) {
     e.preventDefault();
 
     const message = input.trim();
 
     if (!message || loading) return;
-
-    const conversationHistory = messages.map((msg) => ({
-      role: msg.role,
-      content: msg.content,
-    }));
 
     setMessages((prev) => [
       ...prev,
@@ -178,18 +401,62 @@ export default function Home() {
     setLoading(true);
 
     try {
+      let activeConversationId = conversationId;
+
+      // Create a conversation if this is a new chat
+      if (!activeConversationId) {
+        const conversationRes = await fetch(
+          "http://localhost:8000/conversations",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              title: "New Chat",
+            }),
+          },
+        );
+
+        const conversationData = await conversationRes.json();
+
+        if (conversationRes.status === 401) {
+          handleLogout();
+          return;
+        }
+
+        if (!conversationRes.ok) {
+          throw new Error(
+            conversationData.detail || "Failed to create conversation.",
+          );
+        }
+
+        activeConversationId = conversationData.id;
+        setConversationId(activeConversationId);
+
+        await fetchConversations();
+      }
+
+      // Send the message to Trove
       const res = await fetch("http://localhost:8000/chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
+          conversation_id: activeConversationId,
           message,
-          history: conversationHistory,
         }),
       });
 
       const data = await res.json();
+
+      if (res.status === 401) {
+        handleLogout();
+        return;
+      }
 
       if (!res.ok) {
         throw new Error(data.detail || "Failed to get a response from Trove.");
@@ -204,6 +471,8 @@ export default function Home() {
           sources: data.sources || [],
         },
       ]);
+
+      await fetchConversations();
     } catch (error) {
       setMessages((prev) => [
         ...prev,
@@ -254,8 +523,16 @@ export default function Home() {
 
       const res = await fetch("http://localhost:8000/ingest", {
         method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
         body: formData,
       });
+
+      if (res.status === 401) {
+        handleLogout();
+        return;
+      }
 
       const data = await res.json();
 
@@ -289,6 +566,27 @@ export default function Home() {
 
   const isNewChat = messages.length === 0;
 
+  // SHOW LOADING SCREEN WHILE RESTORING SESSION
+  if (authLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        Loading Trove...
+      </div>
+    );
+  }
+
+  // SHOW AUTHENTICATION SCREEN IF USER IS NOT LOGGED IN
+  if (!token) {
+    return (
+      <AuthForm
+        onAuthSuccess={handleAuthSuccess}
+        theme={theme}
+        toggleTheme={toggleTheme}
+      />
+    );
+  }
+
+  // MAIN TROVE WORKSPACE
   return (
     <div className="flex h-screen overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
       {/* SIDEBAR */}
@@ -299,10 +597,17 @@ export default function Home() {
         showDocuments={showDocuments}
         theme={theme}
         toggleTheme={toggleTheme}
+        onLogout={handleLogout}
+        conversations={conversations}
+        conversationsLoading={conversationsLoading}
+        loadConversation={loadConversation}
+        conversationId={conversationId}
+        handleRenameConversation={handleRenameConversation}
+        handleDeleteConversation={handleDeleteConversation}
       />
 
       {/* MAIN WORKSPACE */}
-      <ChatWorkspace>
+      <ChatWorkspace theme={theme} toggleTheme={toggleTheme}>
         {showDocuments ? (
           /* DOCUMENT LIBRARY */
           <DocumentLibrary

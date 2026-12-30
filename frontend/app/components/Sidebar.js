@@ -7,6 +7,13 @@ export default function Sidebar({
   showDocuments,
   theme,
   toggleTheme,
+  onLogout,
+  conversations,
+  conversationsLoading,
+  loadConversation,
+  conversationId,
+  handleRenameConversation,
+  handleDeleteConversation,
 }) {
   return (
     <aside className="flex w-[300px] shrink-0 flex-col border-r border-[var(--border)] bg-[var(--sidebar)] px-6 py-6 max-md:w-[230px] max-sm:hidden">
@@ -37,9 +44,79 @@ export default function Sidebar({
           Your workspace
         </p>
 
-        <div className="flex items-center gap-3 py-2.5 text-sm text-[var(--foreground)]">
-          <Icon name="message" size={17} />
-          Recent chats
+        <div className="mt-3">
+          <div className="mb-2 flex items-center gap-2 px-2 text-sm font-medium text-[var(--foreground)]">
+            <Icon name="message" size={17} />
+            Recent chats
+          </div>
+
+          <div className="max-h-64 space-y-1 overflow-y-auto">
+            {conversationsLoading ? (
+              <p className="px-2 py-2 text-xs text-[var(--muted)]">
+                Loading conversations...
+              </p>
+            ) : conversations.length === 0 ? (
+              <p className="px-2 py-2 text-xs text-[var(--muted)]">
+                No recent chats yet.
+              </p>
+            ) : (
+              conversations.map((conversation) => (
+                <div
+                  key={conversation.id}
+                  className={`group flex items-center gap-1 rounded-lg ${
+                    !showDocuments && conversationId === conversation.id
+                      ? "bg-[var(--primary-light)]"
+                      : "hover:bg-[var(--primary-light)]"
+                  }`}
+                >
+                  <button
+                    onClick={() => loadConversation(conversation.id)}
+                    className="min-w-0 flex-1 truncate px-3 py-2.5 text-left text-sm text-[var(--foreground)]"
+                  >
+                    {conversation.title}
+                  </button>
+
+                  <div className="flex shrink-0 items-center pr-2">
+                    <button
+                      onClick={() => {
+                        const newTitle = window.prompt(
+                          "Enter new conversation title:",
+                          conversation.title,
+                        );
+
+                        if (newTitle && newTitle.trim()) {
+                          handleRenameConversation(
+                            conversation.id,
+                            newTitle.trim(),
+                          );
+                        }
+                      }}
+                      title="Rename conversation"
+                      className="rounded-md p-1.5 text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--foreground)]"
+                    >
+                      <Icon name="pencil" size={14} />
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        const confirmed = window.confirm(
+                          `Delete "${conversation.title}"? This action cannot be undone.`,
+                        );
+
+                        if (confirmed) {
+                          handleDeleteConversation(conversation.id);
+                        }
+                      }}
+                      title="Delete conversation"
+                      className="rounded-md p-1.5 text-[var(--muted)] hover:bg-red-100 hover:text-red-600"
+                    >
+                      <Icon name="trash-2" size={14} />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
         </div>
 
         <button
@@ -64,10 +141,13 @@ export default function Sidebar({
           Account
         </p>
 
-        <div className="flex items-center gap-3 py-2.5 text-sm text-[var(--muted)]">
-          <Icon name="user" size={17} />
-          Profile
-        </div>
+        <button
+          onClick={onLogout}
+          className="flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left text-sm text-[var(--muted)] transition-colors hover:bg-[var(--primary-light)] hover:text-[var(--foreground)]"
+        >
+          <Icon name="log-out" size={17} />
+          Logout
+        </button>
       </div>
 
       {/* BOTTOM SECTION */}

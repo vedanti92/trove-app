@@ -7,15 +7,18 @@
 :root {
   color-scheme: light;
 
-  --background: #faf9f7;
+  --background: #f7f5fc;
   --foreground: #272536;
-  --sidebar: #f0eef8;
+  --sidebar: #eae8f2;
+
   --primary: #7966c8;
   --primary-hover: #6855b8;
-  --primary-light: #eae5fa;
-  --muted: #898696;
-  --border: #e9e6ed;
+  --primary-light: #f0eef8;
+
+  --muted: #716b80;
+  --border: #e2dfeb;
   --surface: #ffffff;
+
   --success: #438c70;
   --radius: 14px;
   --scrollbar: #d5d0df;

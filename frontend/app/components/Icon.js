@@ -13,6 +13,8 @@ import {
   Moon,
   Sun,
   ChevronRight,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 
 const icons = {
@@ -30,6 +32,8 @@ const icons = {
   moon: Moon,
   sun: Sun,
   "chevron-right": ChevronRight,
+  pencil: Pencil,
+  "trash-2": Trash2,
 };
 
 export default function Icon({ name, size = 20, ...props }) {
