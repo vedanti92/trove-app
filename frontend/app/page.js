@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Icon from "./components/Icon";
 
 import Sidebar from "./components/Sidebar";
 import ChatWorkspace from "./components/ChatWorkspace";
@@ -29,6 +30,7 @@ export default function Home() {
 
   // UI STATE
   const [showDocuments, setShowDocuments] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   // REFS
   const fileInputRef = useRef(null);
@@ -38,6 +40,7 @@ export default function Home() {
   const handleLogout = useCallback(() => {
     logout();
     setShowDocuments(false);
+    setMobileSidebarOpen(false);
   }, [logout]);
 
   // CONVERSATIONS
@@ -92,6 +95,7 @@ export default function Home() {
 
     setActiveConversation(id, conversationMessages);
     setShowDocuments(false);
+    setMobileSidebarOpen(false);
   }
 
   // DELETE A CONVERSATION
@@ -110,11 +114,13 @@ export default function Home() {
     startNewChat();
     clearUploadMessage();
     setShowDocuments(false);
+    setMobileSidebarOpen(false);
   }
 
   // OPEN DOCUMENT LIBRARY
   async function openDocuments() {
     setShowDocuments(true);
+    setMobileSidebarOpen(false);
     await fetchDocuments();
   }
 
@@ -147,7 +153,18 @@ export default function Home() {
 
   // MAIN TROVE WORKSPACE
   return (
-    <div className="flex h-screen overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
+    <div className="relative flex h-screen overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
+      {/* MOBILE SIDEBAR TOGGLE */}
+      <button
+        type="button"
+        onClick={() => setMobileSidebarOpen(true)}
+        aria-label="Open sidebar"
+        aria-expanded={mobileSidebarOpen}
+        className="fixed left-4 top-4 z-40 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2.5 shadow-sm sm:hidden"
+      >
+        <Icon name="menu" size={21} />
+      </button>
+
       {/* SIDEBAR */}
       <Sidebar
         startNewChat={handleStartNewChat}
@@ -163,6 +180,8 @@ export default function Home() {
         conversationId={conversationId}
         handleRenameConversation={handleRenameConversation}
         handleDeleteConversation={handleConversationDelete}
+        mobileOpen={mobileSidebarOpen}
+        onClose={() => setMobileSidebarOpen(false)}
       />
 
       {/* MAIN WORKSPACE */}
