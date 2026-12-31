@@ -38,15 +38,18 @@ def login_user(db: Session, email: str, password: str):
         User.email == email
     ).first()
 
-    # Verify credentials
-    if not user or not verify_password(
-        password,
-        user.hashed_password
-    ):
+    # Check if account exists
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No account found with this email."
+        )
+
+    # Verify password
+    if not verify_password(password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password",
-            headers={"WWW-Authenticate": "Bearer"}
+            detail="Incorrect password."
         )
 
     return {
