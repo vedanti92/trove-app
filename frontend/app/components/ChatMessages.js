@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Icon from "./Icon";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -6,12 +6,20 @@ import remarkGfm from "remark-gfm";
 export default function ChatMessages({ messages, loading, messagesEndRef }) {
   const [copiedMessageId, setCopiedMessageId] = useState(null);
 
+  const copyTimeoutRef = useRef(null);
+
+  useEffect(() => {
+    return () => clearTimeout(copyTimeoutRef.current);
+  }, []);
+
   async function handleCopy(message) {
     try {
       await navigator.clipboard.writeText(message.content);
       setCopiedMessageId(message.id);
 
-      setTimeout(() => {
+      clearTimeout(copyTimeoutRef.current);
+
+      copyTimeoutRef.current = setTimeout(() => {
         setCopiedMessageId(null);
       }, 2000);
     } catch (error) {
@@ -91,24 +99,22 @@ export default function ChatMessages({ messages, loading, messagesEndRef }) {
                         {...props}
                       />
                     ),
-                    code: ({ inline, ...props }) =>
-                      inline ? (
-                        <code
-                          className="rounded bg-[var(--primary-light)] px-1.5 py-0.5 font-mono text-xs text-[var(--primary)]"
-                          {...props}
-                        />
-                      ) : (
-                        <code
-                          className="block overflow-x-auto rounded-xl bg-[var(--background)] p-4 font-mono text-xs leading-6 text-[var(--foreground)]"
-                          {...props}
-                        />
-                      ),
+
+                    code: ({ className, children, ...props }) => (
+                      <code
+                        className={`rounded bg-[var(--primary-light)] px-1.5 py-0.5 font-mono text-xs text-[var(--primary)] ${className || ""}`}
+                        {...props}
+                      >
+                        {children}
+                      </code>
+                    ),
                     pre: ({ ...props }) => (
                       <pre
-                        className="my-3 overflow-x-auto rounded-xl border border-[var(--border)]"
+                        className="my-3 overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 [&_code]:block [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-[var(--foreground)] [&_code]:leading-6"
                         {...props}
                       />
                     ),
+
                     table: ({ ...props }) => (
                       <div className="my-4 overflow-x-auto rounded-xl border border-[var(--border)]">
                         <table
@@ -119,7 +125,7 @@ export default function ChatMessages({ messages, loading, messagesEndRef }) {
                     ),
                     th: ({ ...props }) => (
                       <th
-                        className="border-b border-[var(--border)] bg-[var(--primary-light)] px-3 py-2 font-semibold text-[var(--foreground)]"
+                        className="border-b border-[var(--border)] bg-[var(--primary-light)] px-3 py-2 font-semibold text-inherit"
                         {...props}
                       />
                     ),

@@ -50,11 +50,11 @@ export default function Icon({ name, size = 20, ...props }) {
 
   return (
     <IconComponent
+      {...props}
       size={size}
       strokeWidth={1.7}
       aria-hidden="true"
-      className="shrink-0"
-      {...props}
+      className={`shrink-0 ${props.className || ""}`}
     />
   );
 }

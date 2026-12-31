@@ -15,7 +15,7 @@ export default function ChatInput({
     <>
       <form
         onSubmit={handleSubmit}
-        className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] shadow-smfocus-within:border-[var(--primary)] focus-within:shadow-md"
+        className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] shadow-sm focus-within:border-[var(--primary)] focus-within:shadow-md"
       >
         <textarea
           value={input}
@@ -30,6 +30,7 @@ export default function ChatInput({
           rows={2}
           disabled={loading}
           className="w-full resize-none bg-transparent px-4 pt-4 text-sm text-[var(--foreground)] outline-none placeholder:text-[var(--muted)]"
+          aria-label="Message"
         />
 
         <div className="flex items-center justify-between px-3 pb-3">
@@ -40,7 +41,7 @@ export default function ChatInput({
               disabled={uploading}
               aria-label="Attach PDF"
               title="Upload a PDF"
-              className="rounded-lg p-2 text-[var(--muted)]hover:bg-[var(--primary-light)] hover:text-[var(--primary)] disabled:opacity-50"
+              className="rounded-lg p-2 text-[var(--muted)] hover:bg-[var(--primary-light)] hover:text-[var(--primary)] disabled:opacity-50"
             >
               <Icon name="paperclip" size={19} />
             </button>
@@ -56,7 +57,7 @@ export default function ChatInput({
             type="submit"
             disabled={loading || !input.trim()}
             aria-label="Send message"
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--primary)] text-whitehover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Icon name="send" size={16} />
           </button>

@@ -19,6 +19,10 @@ export default function AuthForm({ onAuthSuccess, theme, toggleTheme }) {
     setError("");
 
     try {
+      if (!API_BASE_URL) {
+        throw new Error("API URL is not configured.");
+      }
+
       if (!isLogin) {
         const registerResponse = await fetch(`${API_BASE_URL}/auth/register`, {
           method: "POST",
@@ -28,10 +32,16 @@ export default function AuthForm({ onAuthSuccess, theme, toggleTheme }) {
           body: JSON.stringify({ email, password }),
         });
 
-        const registerData = await registerResponse.json();
+        const registerData = await registerResponse.json().catch(() => ({}));
 
         if (!registerResponse.ok) {
-          throw new Error(registerData.detail || "Registration failed.");
+          const detail = registerData.detail;
+
+          const message = Array.isArray(detail)
+            ? detail.map((item) => item.msg || "Invalid input").join(", ")
+            : detail;
+
+          throw new Error(message || "Registration failed.");
         }
       }
 
@@ -43,10 +53,16 @@ export default function AuthForm({ onAuthSuccess, theme, toggleTheme }) {
         body: JSON.stringify({ email, password }),
       });
 
-      const loginData = await loginResponse.json();
+      const loginData = await loginResponse.json().catch(() => ({}));
 
       if (!loginResponse.ok) {
-        throw new Error(loginData.detail || "Login failed.");
+        const detail = loginData.detail;
+
+        const message = Array.isArray(detail)
+          ? detail.map((item) => item.msg || "Invalid input").join(", ")
+          : detail;
+
+        throw new Error(message || "Login failed.");
       }
 
       onAuthSuccess(loginData.access_token);
@@ -92,35 +108,54 @@ export default function AuthForm({ onAuthSuccess, theme, toggleTheme }) {
 
         <form onSubmit={handleSubmit} className="mt-7 space-y-5">
           <div>
-            <label className="mb-2 block text-sm font-medium">
+            <label htmlFor="email" className="mb-2 block text-sm font-medium">
               Email address
             </label>
 
             <input
+              id="email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
               required
-              className="w-full rounded-xl border border-[var(--border)] bg-transparent px-4 py-3 text-sm outline-none focus:border-[var(--foreground)]"
+              disabled={loading}
+              autoComplete="email"
+              className="w-full rounded-xl border border-[var(--border)] bg-transparent px-4 py-3 text-sm outline-none focus:border-[var(--foreground)] disabled:opacity-60"
             />
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium">Password</label>
+            <label
+              htmlFor="password"
+              className="mb-2 block text-sm font-medium"
+            >
+              Password
+            </label>
 
             <input
+              id="password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your password"
               required
+              disabled={loading}
               minLength={isLogin ? undefined : 8}
-              className="w-full rounded-xl border border-[var(--border)] bg-transparent px-4 py-3 text-sm outline-none focus:border-[var(--foreground)]"
+              autoComplete={isLogin ? "current-password" : "new-password"}
+              className="w-full rounded-xl border border-[var(--border)] bg-transparent px-4 py-3 text-sm outline-none focus:border-[var(--foreground)] disabled:opacity-60"
             />
           </div>
 
-          {error && <p className="text-sm text-red-500">{error}</p>}
+          {error && (
+            <p
+              role="alert"
+              aria-live="assertive"
+              className="text-sm text-red-500"
+            >
+              {error}
+            </p>
+          )}
 
           <button
             type="submit"
@@ -140,11 +175,12 @@ export default function AuthForm({ onAuthSuccess, theme, toggleTheme }) {
 
           <button
             type="button"
+            disabled={loading}
             onClick={() => {
               setIsLogin(!isLogin);
               setError("");
             }}
-            className="ml-2 font-semibold text-[var(--foreground)] hover:underline"
+            className="ml-2 font-semibold text-[var(--foreground)] hover:underline disabled:opacity-50"
           >
             {isLogin ? "Sign up" : "Sign in"}
           </button>
