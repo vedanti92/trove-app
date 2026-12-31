@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Icon from "./Icon";
 
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
+
 export default function AuthForm({ onAuthSuccess, theme, toggleTheme }) {
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState("");
@@ -18,16 +20,13 @@ export default function AuthForm({ onAuthSuccess, theme, toggleTheme }) {
 
     try {
       if (!isLogin) {
-        const registerResponse = await fetch(
-          "http://localhost:8000/auth/register",
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ email, password }),
+        const registerResponse = await fetch(`${API_BASE_URL}/auth/register`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
           },
-        );
+          body: JSON.stringify({ email, password }),
+        });
 
         const registerData = await registerResponse.json();
 
@@ -36,7 +35,7 @@ export default function AuthForm({ onAuthSuccess, theme, toggleTheme }) {
         }
       }
 
-      const loginResponse = await fetch("http://localhost:8000/auth/login", {
+      const loginResponse = await fetch(`${API_BASE_URL}/auth/login`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
