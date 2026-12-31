@@ -21,8 +21,6 @@ export default function useDocuments(token, onUnauthorized) {
   const fetchDocuments = useCallback(async () => {
     if (!token) {
       setDocuments([]);
-      setDocumentsLoading(false);
-      setDocumentsError("");
       return;
     }
 
@@ -31,13 +29,12 @@ export default function useDocuments(token, onUnauthorized) {
 
     try {
       const response = await getDocuments(token);
+      const data = await response.json();
 
       if (response.status === 401) {
         onUnauthorized();
         return;
       }
-
-      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
         throw new Error(data.detail || "Failed to retrieve documents.");
@@ -92,7 +89,7 @@ export default function useDocuments(token, onUnauthorized) {
       "Are you sure you want to delete this document? This action cannot be undone.",
     );
 
-    if (!confirmed || deletingDocumentId) return;
+    if (!confirmed) return;
 
     setDeletingDocumentId(documentId);
     setDeleteMessage("");
@@ -105,7 +102,7 @@ export default function useDocuments(token, onUnauthorized) {
         return;
       }
 
-      const data = await response.json().catch(() => ({}));
+      const data = await response.json();
 
       if (!response.ok) {
         throw new Error(data.detail || "Failed to delete document.");
@@ -155,7 +152,7 @@ export default function useDocuments(token, onUnauthorized) {
         return;
       }
 
-      const data = await response.json().catch(() => ({}));
+      const data = await response.json();
 
       if (!response.ok) {
         throw new Error(data.detail || "Failed to upload PDF.");
@@ -167,7 +164,7 @@ export default function useDocuments(token, onUnauthorized) {
         await fetchDocuments();
       }
     } catch (error) {
-      if (error.message?.includes("already been uploaded")) {
+      if (error.message.includes("already been uploaded")) {
         setUploadMessage(
           `${file.name} already exists in your document library.`,
         );

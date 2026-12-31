@@ -153,7 +153,7 @@ export default function Home() {
 
   // MAIN TROVE WORKSPACE
   return (
-    <div className="relative flex h-screen h-dvh overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
+    <div className="relative flex h-screen overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
       {/* MOBILE SIDEBAR TOGGLE */}
       <button
         type="button"

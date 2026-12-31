@@ -82,20 +82,12 @@ async def process_chat(
         )
 
     try:
-        # Check whether this is the first message
-        has_previous_messages = db.query(Message.id).filter(
-            Message.conversation_id == request.conversation_id
-        ).first() is not None
-
-        # Retrieve the latest 20 messages
+        # Retrieve previous messages from PostgreSQL
         previous_messages = db.query(Message).filter(
             Message.conversation_id == request.conversation_id
         ).order_by(
-            Message.created_at.desc()
-        ).limit(20).all()
-
-        # Restore chronological order
-        previous_messages.reverse()
+            Message.created_at.asc()
+        ).all()
 
         # Convert database messages into LangChain messages
         history_messages = []
@@ -118,7 +110,7 @@ async def process_chat(
         )
 
         # Set conversation title from the first user message
-        if not has_previous_messages:
+        if len(previous_messages) == 0:
             conversation.title = request.message.strip()[:50]
             db.commit()
 
@@ -145,8 +137,7 @@ async def process_chat(
             config={
                 "configurable": {
                     "user_id": str(current_user.id)
-                },
-                "recursion_limit": 15
+                }
             }
         )
 

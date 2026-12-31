@@ -21,46 +21,42 @@ async def ingest_pdf(file, user_id: str):
             detail="Only PDF files are supported."
         )
 
-    temp_path = None
-
     try:
-        # Save the uploaded PDF in chunks
-        with tempfile.NamedTemporaryFile(
-            suffix=".pdf",
-            delete=False
-        ) as temp_file:
-            temp_path = temp_file.name
-            total_size = 0
+        # Read the uploaded file
+        file_content = await file.read()
 
-            while True:
-                chunk = await file.read(1024 * 1024)  # 1 MB
-
-                if not chunk:
-                    break
-
-                total_size += len(chunk)
-
-                if total_size > MAX_FILE_SIZE:
-                    raise HTTPException(
-                        status_code=413,
-                        detail="PDF file size cannot exceed 10 MB."
-                    )
-
-                temp_file.write(chunk)
-
-        if total_size == 0:
+        if not file_content:
             raise HTTPException(
                 status_code=400,
                 detail="The uploaded file is empty."
             )
 
-        # Extract, chunk and store the PDF
-        result = await run_in_threadpool(
-            ingest_document,
-            temp_path,
-            file.filename,
-            user_id
-        )
+        if len(file_content) > MAX_FILE_SIZE:
+            raise HTTPException(
+                status_code=413,
+                detail="PDF file size cannot exceed 10 MB."
+            )
+
+        # Save temporarily so PdfReader can process it
+        with tempfile.NamedTemporaryFile(
+            suffix=".pdf",
+            delete=False
+        ) as temp_file:
+            temp_file.write(file_content)
+            temp_path = temp_file.name
+
+        try:
+            # Extract, chunk and store the PDF
+            result = await run_in_threadpool(
+                ingest_document,
+                temp_path,
+                file.filename,
+                user_id
+            )
+        finally:
+            # Remove temporary file
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
 
         return {
             "message": f"Successfully ingested '{file.filename}'",
@@ -84,9 +80,6 @@ async def ingest_pdf(file, user_id: str):
         )
 
     finally:
-        if temp_path and os.path.exists(temp_path):
-            os.remove(temp_path)
-
         await file.close()
 
 async def get_user_documents(user_id: str):

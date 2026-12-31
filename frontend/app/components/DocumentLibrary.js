@@ -31,7 +31,7 @@ export default function DocumentLibrary({
         </div>
 
         {/* DOCUMENT COUNT AND ACTIONS */}
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="mb-5 flex items-center justify-between">
           <p className="text-sm font-medium text-[var(--foreground)]">
             {documents.length}{" "}
             {documents.length === 1 ? "document" : "documents"}
@@ -39,7 +39,6 @@ export default function DocumentLibrary({
 
           <div className="flex items-center gap-4">
             <button
-              type="button"
               onClick={() => fileInputRef.current?.click()}
               className="rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-medium text-white hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
               disabled={uploading}
@@ -48,7 +47,6 @@ export default function DocumentLibrary({
             </button>
 
             <button
-              type="button"
               onClick={fetchDocuments}
               disabled={documentsLoading}
               className="text-xs font-medium text-[var(--primary)] hover:text-[var(--primary-hover)] disabled:opacity-50"
@@ -105,7 +103,6 @@ export default function DocumentLibrary({
             <p className="text-sm text-red-500">{documentsError}</p>
 
             <button
-              type="button"
               onClick={fetchDocuments}
               className="mt-4 text-sm font-medium text-[var(--primary)]"
             >
@@ -128,9 +125,8 @@ export default function DocumentLibrary({
             </p>
 
             <button
-              type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="mt-6 rounded-xl bg-[var(--primary)] px-5 py-2.5 text-sm font-medium text-white hover:bg-[var(--primary-hover)]"
+              className="mt-6 rounded-xl bg-[var(--primary)] px-5 py-2.5 text-sm font-medium text-white   hover:bg-[var(--primary-hover)]"
             >
               Upload a PDF
             </button>
@@ -163,7 +159,6 @@ export default function DocumentLibrary({
                   </span>
 
                   <button
-                    type="button"
                     onClick={() => handleDeleteDocument(doc.document_id)}
                     disabled={deletingDocumentId === doc.document_id}
                     className="rounded-lg px-3 py-2 text-xs font-medium text-red-400 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-red-950"

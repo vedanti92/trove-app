@@ -60,14 +60,12 @@ export default function useChat(token, onUnauthorized, fetchConversations) {
       if (!activeConversationId) {
         const conversationResponse = await createConversation(token);
 
+        const conversationData = await conversationResponse.json();
+
         if (conversationResponse.status === 401) {
           onUnauthorized();
           return;
         }
-
-        const conversationData = await conversationResponse
-          .json()
-          .catch(() => ({}));
 
         if (!conversationResponse.ok) {
           throw new Error(
@@ -76,11 +74,6 @@ export default function useChat(token, onUnauthorized, fetchConversations) {
         }
 
         activeConversationId = conversationData.id;
-
-        if (!activeConversationId) {
-          throw new Error("Could not create a conversation.");
-        }
-
         setConversationId(activeConversationId);
 
         await fetchConversations();
@@ -93,12 +86,12 @@ export default function useChat(token, onUnauthorized, fetchConversations) {
         token,
       );
 
+      const data = await response.json();
+
       if (response.status === 401) {
         onUnauthorized();
         return;
       }
-
-      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
         throw new Error(data.detail || "Failed to get a response from Trove.");

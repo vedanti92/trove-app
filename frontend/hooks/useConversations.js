@@ -23,13 +23,12 @@ export default function useConversations(token, onUnauthorized) {
 
     try {
       const response = await getConversations(token);
+      const data = await response.json();
 
       if (response.status === 401) {
         onUnauthorized();
         return;
       }
-
-      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
         throw new Error(data.detail || "Failed to fetch conversations.");
@@ -52,13 +51,12 @@ export default function useConversations(token, onUnauthorized) {
   async function loadConversation(id) {
     try {
       const response = await getConversationMessages(id, token);
+      const data = await response.json();
 
       if (response.status === 401) {
         onUnauthorized();
         return null;
       }
-
-      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
         throw new Error(data.detail || "Failed to load conversation.");
@@ -79,13 +77,12 @@ export default function useConversations(token, onUnauthorized) {
   async function handleRenameConversation(id, title) {
     try {
       const response = await renameConversationAPI(id, title, token);
+      const data = await response.json();
 
       if (response.status === 401) {
         onUnauthorized();
         return;
       }
-
-      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
         throw new Error(data.detail || "Failed to rename conversation.");
@@ -112,8 +109,7 @@ export default function useConversations(token, onUnauthorized) {
       }
 
       if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-
+        const data = await response.json();
         throw new Error(data.detail || "Failed to delete conversation.");
       }
 
